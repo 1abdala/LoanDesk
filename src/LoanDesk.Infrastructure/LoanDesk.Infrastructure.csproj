@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\LoanDesk.Application\LoanDesk.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
 </Project>
