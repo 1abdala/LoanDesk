@@ -1,5 +1,7 @@
+using LoanDesk.Application.LoanApplications;
 using LoanDesk.Infrastructure.Identity;
 using LoanDesk.Infrastructure.Persistence;
+using LoanDesk.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,6 +18,7 @@ public static class DependencyInjection
         // Scoped lifetime: one DbContext per HTTP request.
         services.AddDbContext<LoanDeskDbContext>(options => options.UseSqlServer(connectionString));
 
+        services.AddScoped<ILoanApplicationRepository, LoanApplicationRepository>();
         services.AddScoped<DemoUserSeeder>();
 
         return services;

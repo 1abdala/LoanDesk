@@ -13,6 +13,14 @@ internal static class TestData
     public static readonly Actor Approver = new("approver1", UserRole.Approver);
     public static readonly Actor OfficerApprover = new("officerapprover", UserRole.Approver);
 
+    /// <summary>Eligibility stub for domain tests; the real rules have their own tests.</summary>
+    public static readonly IEligibilityPolicy Eligible = new StubEligibility([]);
+
+    public sealed class StubEligibility(IReadOnlyList<string> failures) : IEligibilityPolicy
+    {
+        public IReadOnlyList<string> Check(LoanApplicationDetails details, DateTime submittedAtUtc) => failures;
+    }
+
     public static LoanApplicationDetails CompleteDetails() => new(
         CompanyName: "Kedai Maju Sdn Bhd",
         SsmRegistrationNumber: "202001012345",
@@ -36,7 +44,7 @@ internal static class TestData
         var application = DraftReadyToSubmit();
         if (status == ApplicationStatus.Draft) return application;
 
-        application.Submit(Applicant, Now);
+        application.Submit(Applicant, Eligible, Now);
         if (status == ApplicationStatus.Submitted) return application;
 
         application.StartReview(Officer, Now);

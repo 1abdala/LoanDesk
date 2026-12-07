@@ -1,0 +1,57 @@
+using LoanDesk.Api.Auth;
+using LoanDesk.Application.LoanApplications;
+using LoanDesk.Domain.Common;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace LoanDesk.Api.Applications;
+
+/// <summary>
+/// The applicant's own applications. Staff endpoints will live under /api/applications.
+/// Errors are thrown as exceptions and turned into ProblemDetails by ApiExceptionHandler.
+/// </summary>
+[ApiController]
+[Route("api/my/applications")]
+[Authorize(Policy = Policies.Applicant)]
+public sealed class MyApplicationsController(ApplicantApplicationService service) : ControllerBase
+{
+    private Actor CurrentApplicant => new(User.GetUserId(), UserRole.Applicant);
+
+    [HttpGet]
+    public Task<IReadOnlyList<LoanApplicationSummary>> List(CancellationToken ct) =>
+        service.ListAsync(CurrentApplicant, ct);
+
+    [HttpGet("{id:guid}", Name = nameof(GetMyApplication))]
+    [ProducesResponseType<LoanApplicationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<LoanApplicationResponse> GetMyApplication(Guid id, CancellationToken ct) =>
+        service.GetAsync(CurrentApplicant, id, ct);
+
+    /// <summary>US-02: create a draft. All fields optional.</summary>
+    [HttpPost]
+    [ProducesResponseType<LoanApplicationResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Create(SaveDraftRequest request, CancellationToken ct)
+    {
+        var created = await service.CreateDraftAsync(CurrentApplicant, request, ct);
+        return CreatedAtRoute(nameof(GetMyApplication), new { id = created.Id }, created);
+    }
+
+    /// <summary>US-02: save changes. Only in Draft or Info Requested, otherwise 409.</summary>
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType<LoanApplicationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<LoanApplicationResponse> Update(Guid id, SaveDraftRequest request, CancellationToken ct) =>
+        service.UpdateDraftAsync(CurrentApplicant, id, request, ct);
+
+    /// <summary>US-04 / US-06: submit or resubmit. Failed rules come back together as 400.</summary>
+    [HttpPost("{id:guid}/submit")]
+    [ProducesResponseType<LoanApplicationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<LoanApplicationResponse> Submit(Guid id, SubmitRequest? request, CancellationToken ct) =>
+        service.SubmitAsync(CurrentApplicant, id, request?.Comment, ct);
+}

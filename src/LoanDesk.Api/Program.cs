@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
 using LoanDesk.Api.Auth;
+using LoanDesk.Api.Errors;
 using LoanDesk.Api.OpenApi;
+using LoanDesk.Application;
 using LoanDesk.Infrastructure;
 using LoanDesk.Infrastructure.Identity;
 using LoanDesk.Infrastructure.Persistence;
@@ -12,9 +15,13 @@ var connectionString = builder.Configuration.GetConnectionString("LoanDesk")
 
 // ----- Service registration (dependency injection container) -----
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    // Enums as text in JSON ("PendingApproval", not 4) - readable and safe if the enum order changes.
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails(); // RFC 7807 error bodies (NFR-06)
+builder.Services.AddExceptionHandler<ApiExceptionHandler>(); // domain exceptions -> 400/404/409
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddLoanDeskAuth();
 builder.Services.AddHealthChecks()
@@ -23,7 +30,7 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 // ----- HTTP request pipeline (middleware runs in this order for every request) -----
-app.UseExceptionHandler();   // unhandled exceptions -> 500 ProblemDetails, no stack trace
+app.UseExceptionHandler();   // runs ApiExceptionHandler; anything else -> 500 ProblemDetails, no stack trace
 app.UseStatusCodePages();    // empty 401/403/404 responses -> ProblemDetails body
 
 if (app.Environment.IsDevelopment())

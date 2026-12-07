@@ -86,7 +86,7 @@ public class LoanApplicationTests
     {
         var application = DraftReadyToSubmit();
 
-        application.Submit(Applicant, Now);
+        application.Submit(Applicant, Eligible, Now);
 
         Assert.Equal(ApplicationStatus.Submitted, application.Status);
         var entry = application.AuditEntries.Last();
@@ -99,7 +99,7 @@ public class LoanApplicationTests
     {
         var application = LoanApplication.CreateDraft(Applicant, CompleteDetails(), Now);
 
-        var error = Assert.Throws<DomainValidationException>(() => application.Submit(Applicant, Now));
+        var error = Assert.Throws<DomainValidationException>(() => application.Submit(Applicant, Eligible, Now));
 
         Assert.Equal(["At least one supporting document is required."], error.Errors);
         Assert.Equal(ApplicationStatus.Draft, application.Status);
@@ -110,11 +110,35 @@ public class LoanApplicationTests
     {
         var application = LoanApplication.CreateDraft(Applicant, LoanApplicationDetails.Empty, Now);
 
-        var error = Assert.Throws<DomainValidationException>(() => application.Submit(Applicant, Now));
+        var error = Assert.Throws<DomainValidationException>(() => application.Submit(Applicant, Eligible, Now));
 
         Assert.Equal(9, error.Errors.Count); // 8 required fields + 1 document
         Assert.Contains("RequestedAmount is required.", error.Errors);
         Assert.Single(application.AuditEntries); // still only "Create"
+    }
+
+    [Fact]
+    public void Eligibility_failures_are_reported_together_with_missing_documents()
+    {
+        var application = LoanApplication.CreateDraft(Applicant, CompleteDetails(), Now);
+        var ineligible = new StubEligibility(["Amount rule failed.", "Tenure rule failed."]);
+
+        var error = Assert.Throws<DomainValidationException>(() => application.Submit(Applicant, ineligible, Now));
+
+        Assert.Equal(
+            ["Amount rule failed.", "Tenure rule failed.", "At least one supporting document is required."],
+            error.Errors);
+        Assert.Equal(ApplicationStatus.Draft, application.Status);
+    }
+
+    [Fact]
+    public void Resubmit_also_applies_the_eligibility_rules()
+    {
+        var application = InStatus(ApplicationStatus.InfoRequested);
+
+        Assert.Throws<DomainValidationException>(
+            () => application.Resubmit(Applicant, new StubEligibility(["Tenure rule failed."]), null, Now));
+        Assert.Equal(ApplicationStatus.InfoRequested, application.Status);
     }
 
     [Fact]
@@ -123,7 +147,7 @@ public class LoanApplicationTests
         var application = LoanApplication.CreateDraft(Applicant, CompleteDetails() with { Purpose = "   " }, Now);
         application.AddDocument("a.pdf", "s.pdf", 10, Now);
 
-        var error = Assert.Throws<DomainValidationException>(() => application.Submit(Applicant, Now));
+        var error = Assert.Throws<DomainValidationException>(() => application.Submit(Applicant, Eligible, Now));
 
         Assert.Equal(["Purpose is required."], error.Errors);
     }
@@ -177,7 +201,7 @@ public class LoanApplicationTests
     {
         var application = InStatus(ApplicationStatus.InfoRequested);
 
-        application.Resubmit(Applicant, comment: null, Now);
+        application.Resubmit(Applicant, Eligible, comment: null, Now);
 
         Assert.Equal(ApplicationStatus.Submitted, application.Status);
     }
@@ -188,7 +212,7 @@ public class LoanApplicationTests
         var application = InStatus(ApplicationStatus.InfoRequested);
         application.RemoveDocument(application.Documents.Single().Id, Now);
 
-        Assert.Throws<DomainValidationException>(() => application.Resubmit(Applicant, null, Now));
+        Assert.Throws<DomainValidationException>(() => application.Resubmit(Applicant, Eligible, null, Now));
         Assert.Equal(ApplicationStatus.InfoRequested, application.Status);
     }
 
@@ -257,7 +281,7 @@ public class LoanApplicationTests
     {
         var application = InStatus(finalStatus);
 
-        Assert.Throws<DomainConflictException>(() => application.Submit(Applicant, Now));
+        Assert.Throws<DomainConflictException>(() => application.Submit(Applicant, Eligible, Now));
         Assert.Throws<DomainConflictException>(() => application.StartReview(Officer, Now));
         Assert.Throws<DomainConflictException>(() => application.Approve(Approver, "Again", Now));
         Assert.Throws<DomainConflictException>(() => application.Reject(Approver, "Again", Now));
@@ -281,10 +305,10 @@ public class LoanApplicationTests
     {
         var application = LoanApplication.CreateDraft(Applicant, CompleteDetails(), Now);
         application.AddDocument("statement.pdf", "s1.pdf", 100, Now);
-        application.Submit(Applicant, Now.AddDays(1));
+        application.Submit(Applicant, Eligible, Now.AddDays(1));
         application.StartReview(Officer, Now.AddDays(2));
         application.RequestInformation(Officer, "Please upload 2025 audited accounts.", Now.AddDays(2));
-        application.Resubmit(Applicant, null, Now.AddDays(5));
+        application.Resubmit(Applicant, Eligible, null, Now.AddDays(5));
         application.StartReview(Officer, Now.AddDays(5));
         application.Recommend(Officer, Recommendation.Approve, "Healthy cash flow.", Now.AddDays(6));
         application.Approve(Approver, "Meets credit policy.", Now.AddDays(6));

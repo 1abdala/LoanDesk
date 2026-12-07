@@ -3,7 +3,7 @@
 | Item          | Value                                  |
 |---------------|----------------------------------------|
 | Document      | Requirements Specification             |
-| Version       | 1.1 (adds A-16, FE-05)                 |
+| Version       | 1.2 (adds lockout to NFR-01, KL-01 – KL-03) |
 | Date          | 2026-12-07                             |
 | Status        | Approved by client (2026-12-07)        |
 | Related docs  | process-flow.md, user-stories.md, uat-test-cases.md |
@@ -154,7 +154,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 ### 6.1 Security
 | ID     | Requirement |
 |--------|-------------|
-| NFR-01 | Passwords are hashed by ASP.NET Core Identity and never stored or logged in plain text. Minimum password length is 8, with mixed character types. |
+| NFR-01 | Passwords are hashed by ASP.NET Core Identity and never stored or logged in plain text. Minimum password length is 8, with mixed character types. After **5 consecutive failed logins** the account is **locked for 15 minutes**. During the lockout even the correct password is refused, with the same generic message. |
 | NFR-02 | All traffic uses HTTPS. Access tokens expire after 60 minutes. |
 | NFR-03 | No secrets (connection strings, JWT signing keys) are committed to source control. Local development uses .NET user-secrets. Azure uses App Service configuration or Azure Key Vault. |
 | NFR-04 | All database access goes through EF Core with parameterised queries. No string-concatenated SQL is used. |
@@ -190,6 +190,16 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | NFR-41 | Validation messages are shown next to the field and in plain language. |
 
 ## 7. Known limitations and future enhancements
+
+### 7.1 Known limitations (accepted for this release)
+
+| ID | Limitation | Impact | Mitigation / future option |
+|----|------------|--------|----------------------------|
+| KL-01 | **Access tokens cannot be revoked.** A JWT stays valid until it expires (60 minutes). | A role change or a removed account takes effect only at the user's next login, and a stolen token can be used until it expires. | Short token lifetime (60 min, 30 s clock skew). Future: short-lived access tokens plus refresh tokens that can be revoked, or a token deny-list. |
+| KL-02 | **Registration reveals whether an email is already registered** ("This email is already registered", US-01 #2). | An attacker could check whether a given email has an account. | Accepted trade-off for usability. Login does not reveal it. Future: an email-confirmation flow with the same answer for new and existing emails. |
+| KL-03 | **Lockout can be abused to block a real user** by entering wrong passwords on purpose. | The affected user cannot log in for 15 minutes. | The lockout is time-limited. Future: rate limiting per IP address, CAPTCHA after repeated failures, and alerts on unusual failure rates. |
+
+### 7.2 Future enhancements
 
 | ID   | Item | Notes |
 |------|------|-------|

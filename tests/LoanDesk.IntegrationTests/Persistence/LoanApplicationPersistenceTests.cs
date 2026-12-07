@@ -12,6 +12,12 @@ public sealed class LoanApplicationPersistenceTests : IDisposable
 
     private readonly SqliteTestDatabase _database = new();
 
+    private sealed class AlwaysEligible : IEligibilityPolicy
+    {
+        public static readonly AlwaysEligible Instance = new();
+        public IReadOnlyList<string> Check(LoanApplicationDetails details, DateTime submittedAtUtc) => [];
+    }
+
     public void Dispose() => _database.Dispose();
 
     private static LoanApplication NewSubmittedApplication()
@@ -21,7 +27,7 @@ public sealed class LoanApplicationPersistenceTests : IDisposable
             850_000.50m, 150_000.25m, "Purchase of delivery van", 36);
         var application = LoanApplication.CreateDraft(Applicant, details, Now);
         application.AddDocument("financial-statement.pdf", "a1b2c3.pdf", 1_048_576, Now);
-        application.Submit(Applicant, Now.AddHours(1));
+        application.Submit(Applicant, AlwaysEligible.Instance, Now.AddHours(1));
         return application;
     }
 

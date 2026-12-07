@@ -78,13 +78,15 @@ public sealed class LoanApplication
         LastUpdatedAtUtc = utcNow;
     }
 
-    /// <summary>T1. Eligibility rules are checked by the application service before this call.</summary>
-    public void Submit(Actor applicant, DateTime utcNow) =>
-        ApplyTransition(LoanAction.Submit, applicant, comment: null, utcNow, guard: EnsureReadyForSubmission);
+    /// <summary>T1. Requires complete details, at least one document and passing eligibility rules.</summary>
+    public void Submit(Actor applicant, IEligibilityPolicy eligibility, DateTime utcNow) =>
+        ApplyTransition(LoanAction.Submit, applicant, comment: null, utcNow,
+            guard: () => EnsureReadyForSubmission(eligibility, utcNow));
 
-    /// <summary>T4.</summary>
-    public void Resubmit(Actor applicant, string? comment, DateTime utcNow) =>
-        ApplyTransition(LoanAction.Resubmit, applicant, comment, utcNow, guard: EnsureReadyForSubmission);
+    /// <summary>T4. Same checks as Submit (A-10).</summary>
+    public void Resubmit(Actor applicant, IEligibilityPolicy eligibility, string? comment, DateTime utcNow) =>
+        ApplyTransition(LoanAction.Resubmit, applicant, comment, utcNow,
+            guard: () => EnsureReadyForSubmission(eligibility, utcNow));
 
     // ----- Loan Officer actions ----------------------------------------------
 
@@ -165,11 +167,14 @@ public sealed class LoanApplication
         }
     }
 
-    private void EnsureReadyForSubmission()
+    /// <summary>Collects every problem at once (US-04 #6): missing fields, eligibility, documents.</summary>
+    private void EnsureReadyForSubmission(IEligibilityPolicy eligibility, DateTime utcNow)
     {
         var errors = Details.MissingRequiredFields()
             .Select(field => $"{field} is required.")
             .ToList();
+
+        errors.AddRange(eligibility.Check(Details, utcNow));
 
         if (_documents.Count == 0)
         {

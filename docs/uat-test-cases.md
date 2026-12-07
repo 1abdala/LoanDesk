@@ -65,7 +65,7 @@ These tests let the client confirm that LoanDesk does what was agreed in the use
 | UAT-01 | US-01 | 1. Open the LoanDesk home page and click **Register**.<br>2. Enter email `tester.new@kedaimaju.demo` and a password such as `Kedai#2026x`.<br>3. Click **Register**, then log in with the same details. | Registration succeeds. After logging in you see an empty "My applications" page. | | |
 | UAT-02 | US-01 | 1. Log out and click **Register**.<br>2. Enter email `aminah@kedaimaju.demo` (already exists) and any valid password.<br>3. Click **Register**. | Message "This email is already registered". No new account is created. | | |
 | UAT-03 | US-01 | 1. Click **Register** and enter a new email with password `abc`.<br>2. Click **Register**. | The password rules are shown (at least 8 characters, mixed character types). The account is not created. | | |
-| UAT-04 | US-01 | 1. Log in as `aminah@kedaimaju.demo` with a wrong password. | Message "Invalid email or password". You are not logged in. | | |
+| UAT-04 | US-01 | 1. Log in as `aminah@kedaimaju.demo` with a wrong password.<br>2. Log in as `tester.new@kedaimaju.demo` (created in UAT-01) with a wrong password **5 times in a row**.<br>3. Immediately log in as `tester.new@kedaimaju.demo` with the **correct** password.<br>4. *(Optional)* Wait 15 minutes and log in again with the correct password. | 1: Message "Invalid email or password". You are not logged in.<br>2: Each attempt shows "Invalid email or password".<br>3: Login is still refused with the same message, because the account is locked for 15 minutes (NFR-01).<br>4: Login succeeds. | | |
 
 ### 3.2 Draft and documents (US-02, US-03)
 
