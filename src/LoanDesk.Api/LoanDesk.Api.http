@@ -1,0 +1,5 @@
+@LoanDesk.Api_HostAddress = http://localhost:5148
+
+GET {{LoanDesk.Api_HostAddress}}/health
+
+###

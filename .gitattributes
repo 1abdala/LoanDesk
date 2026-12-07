@@ -1,0 +1,23 @@
+# Normalise line endings: text files are stored with LF in the repository
+# and converted to the platform default on checkout.
+* text=auto
+
+# Scripts that need a specific line ending to run
+*.sh   text eol=lf
+*.ps1  text eol=crlf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# Better diffs for C# files
+*.cs   text diff=csharp
+
+# Binary files: never convert line endings or try to diff
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.woff binary
+*.woff2 binary
