@@ -35,6 +35,16 @@ public sealed record ReviewQueueFilter : IValidatableObject
     }
 }
 
+/// <summary>Paging for the approver queue (US-10 / FR-30). The status is always Pending Approval.</summary>
+public sealed record ApprovalQueueFilter
+{
+    [Range(1, int.MaxValue)]
+    public int Page { get; init; } = 1;
+
+    [Range(1, 100)]
+    public int PageSize { get; init; } = 20; // NFR-21
+}
+
 public sealed record ReviewQueueItem(
     Guid Id,
     string? CompanyName,
@@ -55,6 +65,14 @@ public sealed record RequestInfoRequest(
 
 public sealed record RecommendRequest(
     [Required(ErrorMessage = "Choose Approve or Reject.")] Recommendation? Recommendation,
+    [Required(ErrorMessage = "A comment is required."), MaxLength(2000)] string Comment);
+
+/// <summary>Approve or reject (T6, T7). Wording from UAT-30.</summary>
+public sealed record DecisionRequest(
+    [Required(ErrorMessage = "A reason is required."), MaxLength(2000)] string Reason);
+
+/// <summary>Return for review (T8). Wording from UAT-28.</summary>
+public sealed record ReturnForReviewRequest(
     [Required(ErrorMessage = "A comment is required."), MaxLength(2000)] string Comment);
 
 /// <summary>What a staff member sees when opening an application.</summary>

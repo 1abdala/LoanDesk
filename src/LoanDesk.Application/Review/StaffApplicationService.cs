@@ -6,7 +6,7 @@ using LoanDesk.Domain.LoanApplications;
 
 namespace LoanDesk.Application.Review;
 
-/// <summary>Use cases of Loan Officers (US-07 - US-09); Approver actions are added in the next step.</summary>
+/// <summary>Use cases of Loan Officers (US-07 - US-09) and Approvers (US-10, US-11).</summary>
 public sealed class StaffApplicationService(
     ILoanApplicationRepository repository,
     IReviewQueueQueries queries,
@@ -20,6 +20,12 @@ public sealed class StaffApplicationService(
 
     public Task<PagedResult<ReviewQueueItem>> GetReviewQueueAsync(ReviewQueueFilter filter, CancellationToken ct) =>
         queries.GetReviewQueueAsync(filter, ct);
+
+    /// <summary>US-10 #1: approvers only ever see applications waiting for a decision.</summary>
+    public Task<PagedResult<ReviewQueueItem>> GetApprovalQueueAsync(ApprovalQueueFilter filter, CancellationToken ct) =>
+        queries.GetReviewQueueAsync(
+            new ReviewQueueFilter { Status = ApplicationStatus.PendingApproval, Page = filter.Page, PageSize = filter.PageSize },
+            ct);
 
     public async Task<StaffApplicationResponse> GetAsync(StaffUser staff, Guid id, CancellationToken ct) =>
         ToResponse(await LoadVisibleAsync(staff, id, ct), staff);
@@ -44,13 +50,32 @@ public sealed class StaffApplicationService(
         StaffUser officer, Guid id, Recommendation recommendation, string comment, CancellationToken ct) =>
         ActAsOfficerAsync(officer, id, (application, actor) => application.Recommend(actor, recommendation, comment, UtcNow), ct);
 
-    private async Task<StaffApplicationResponse> ActAsOfficerAsync(
-        StaffUser officer, Guid id, Action<LoanApplication, Actor> action, CancellationToken ct)
+    private Task<StaffApplicationResponse> ActAsOfficerAsync(
+        StaffUser officer, Guid id, Action<LoanApplication, Actor> action, CancellationToken ct) =>
+        ActAsync(officer, UserRole.LoanOfficer, id, action, ct);
+
+    // ----- Approver actions -----------------------------------------------------
+
+    public Task<StaffApplicationResponse> ApproveAsync(StaffUser approver, Guid id, string reason, CancellationToken ct) =>
+        ActAsync(approver, UserRole.Approver, id, (application, actor) => application.Approve(actor, reason, UtcNow), ct);
+
+    public Task<StaffApplicationResponse> RejectAsync(StaffUser approver, Guid id, string reason, CancellationToken ct) =>
+        ActAsync(approver, UserRole.Approver, id, (application, actor) => application.Reject(actor, reason, UtcNow), ct);
+
+    public Task<StaffApplicationResponse> ReturnForReviewAsync(StaffUser approver, Guid id, string comment, CancellationToken ct) =>
+        ActAsync(approver, UserRole.Approver, id, (application, actor) => application.ReturnForReview(actor, comment, UtcNow), ct);
+
+    /// <summary>
+    /// Load, let the domain apply the action, save. The role recorded in the audit trail is
+    /// the role the action belongs to, so a user with both roles is logged correctly.
+    /// </summary>
+    private async Task<StaffApplicationResponse> ActAsync(
+        StaffUser staff, UserRole role, Guid id, Action<LoanApplication, Actor> action, CancellationToken ct)
     {
-        var application = await LoadVisibleAsync(officer, id, ct);
-        action(application, new Actor(officer.UserId, UserRole.LoanOfficer)); // domain checks status (409) and comment (400)
-        await repository.SaveChangesAsync(ct);                                   // concurrency check (409)
-        return ToResponse(application, officer);
+        var application = await LoadVisibleAsync(staff, id, ct);
+        action(application, new Actor(staff.UserId, role)); // domain checks status (409), comment (400), four-eyes (409)
+        await repository.SaveChangesAsync(ct);              // concurrency check (409)
+        return ToResponse(application, staff);
     }
 
     // ----- Visibility ----------------------------------------------------------
@@ -75,10 +100,13 @@ public sealed class StaffApplicationService(
 
     private static StaffApplicationResponse ToResponse(LoanApplication a, StaffUser staff)
     {
-        // Buttons the UI should show: allowed by the state machine AND by this user's roles.
+        // Buttons the UI should show: allowed by the state machine AND by this user's roles,
+        // without the final decisions if this user made the recommendation (A-04, four-eyes).
+        var isRecommender = a.RecommendedByUserId == staff.UserId;
         var available = LoanApplicationStateMachine.AllowedActions(a.Status)
             .Where(action => (staff.IsLoanOfficer && OfficerActions.Contains(action))
                           || (staff.IsApprover && ApproverActions.Contains(action)))
+            .Where(action => !(isRecommender && action is LoanAction.Approve or LoanAction.Reject))
             .ToList();
 
         return new StaffApplicationResponse(

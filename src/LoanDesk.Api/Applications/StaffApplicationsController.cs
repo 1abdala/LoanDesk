@@ -26,6 +26,12 @@ public sealed class StaffApplicationsController(StaffApplicationService service)
     public Task<PagedResult<ReviewQueueItem>> ReviewQueue([FromQuery] ReviewQueueFilter filter, CancellationToken ct) =>
         service.GetReviewQueueAsync(filter, ct);
 
+    /// <summary>US-10 #1: approval queue, Pending Approval only, oldest submission first.</summary>
+    [HttpGet("approval-queue")]
+    [Authorize(Policy = Policies.Approver)]
+    public Task<PagedResult<ReviewQueueItem>> ApprovalQueue([FromQuery] ApprovalQueueFilter filter, CancellationToken ct) =>
+        service.GetApprovalQueueAsync(filter, ct);
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType<StaffApplicationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -66,4 +72,30 @@ public sealed class StaffApplicationsController(StaffApplicationService service)
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public Task<StaffApplicationResponse> Recommend(Guid id, RecommendRequest request, CancellationToken ct) =>
         service.RecommendAsync(CurrentStaff, id, request.Recommendation!.Value, request.Comment, ct);
+
+    // ----- Approver actions (T6, T7, T8) -----
+
+    [HttpPost("{id:guid}/approve")]
+    [Authorize(Policy = Policies.Approver)]
+    [ProducesResponseType<StaffApplicationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<StaffApplicationResponse> Approve(Guid id, DecisionRequest request, CancellationToken ct) =>
+        service.ApproveAsync(CurrentStaff, id, request.Reason, ct);
+
+    [HttpPost("{id:guid}/reject")]
+    [Authorize(Policy = Policies.Approver)]
+    [ProducesResponseType<StaffApplicationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<StaffApplicationResponse> Reject(Guid id, DecisionRequest request, CancellationToken ct) =>
+        service.RejectAsync(CurrentStaff, id, request.Reason, ct);
+
+    [HttpPost("{id:guid}/return-for-review")]
+    [Authorize(Policy = Policies.Approver)]
+    [ProducesResponseType<StaffApplicationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<StaffApplicationResponse> ReturnForReview(Guid id, ReturnForReviewRequest request, CancellationToken ct) =>
+        service.ReturnForReviewAsync(CurrentStaff, id, request.Comment, ct);
 }

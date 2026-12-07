@@ -37,4 +37,19 @@ public static class ApplicationScenarios
         submit.EnsureSuccessStatusCode();
         return id;
     }
+
+    /// <summary>
+    /// Submitted, reviewed and recommended by the given officer (a new one if none is given).
+    /// Returns the application id, now in Pending Approval.
+    /// </summary>
+    public static async Task<Guid> PendingApprovalAsync(
+        this WebApplicationFactory<Program> factory, HttpClient? officer = null, string recommendation = "Approve")
+    {
+        var id = await factory.SubmittedApplicationAsync();
+        officer ??= await factory.CreateClientAsAsync(UserRole.LoanOfficer);
+        (await officer.PostAsync($"/api/applications/{id}/start-review", null)).EnsureSuccessStatusCode();
+        (await officer.PostAsJsonAsync($"/api/applications/{id}/recommend",
+            new { recommendation, comment = "Healthy cash flow, 3 years of trading history." })).EnsureSuccessStatusCode();
+        return id;
+    }
 }
