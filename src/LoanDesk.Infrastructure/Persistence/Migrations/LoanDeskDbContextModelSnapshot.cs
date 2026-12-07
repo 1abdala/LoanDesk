@@ -102,6 +102,13 @@ namespace LoanDesk.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Details", "LoanDesk.Domain.LoanApplications.LoanApplication.Details#LoanApplicationDetails", b1 =>
                         {
                             b1.IsRequired();
@@ -150,6 +157,8 @@ namespace LoanDesk.Infrastructure.Persistence.Migrations
                     b.HasIndex("ApplicantId");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("SubmittedAtUtc");
 
                     b.ToTable("LoanApplications", (string)null);
                 });

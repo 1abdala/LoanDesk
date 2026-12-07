@@ -1,3 +1,4 @@
+using LoanDesk.Application.Common;
 using LoanDesk.Application.LoanApplications;
 using LoanDesk.Domain.LoanApplications;
 using Microsoft.EntityFrameworkCore;
@@ -25,5 +26,16 @@ internal sealed class LoanApplicationRepository(LoanDeskDbContext db) : ILoanApp
 
     public void Add(LoanApplication application) => db.LoanApplications.Add(application);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException e)
+        {
+            // Translated here so the Application and Api layers do not depend on EF Core types.
+            throw new ConcurrencyConflictException(e);
+        }
+    }
 }

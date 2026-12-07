@@ -1,7 +1,9 @@
 using LoanDesk.Application.Documents;
 using LoanDesk.Application.LoanApplications;
+using LoanDesk.Application.Review;
 using LoanDesk.Infrastructure.Identity;
 using LoanDesk.Infrastructure.Persistence;
+using LoanDesk.Infrastructure.Persistence.Queries;
 using LoanDesk.Infrastructure.Persistence.Repositories;
 using LoanDesk.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +24,7 @@ public static class DependencyInjection
         services.AddDbContext<LoanDeskDbContext>(options => options.UseSqlServer(connectionString));
 
         services.AddScoped<ILoanApplicationRepository, LoanApplicationRepository>();
+        services.AddScoped<IReviewQueueQueries, ReviewQueueQueries>();
         services.AddSingleton<IDocumentStorage>(new LocalDiskDocumentStorage(documentStorageRoot));
         services.AddScoped<DemoUserSeeder>();
 

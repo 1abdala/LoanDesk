@@ -9,7 +9,7 @@ namespace LoanDesk.Api.Errors;
 /// Translates business exceptions into HTTP responses in one place (NFR-06),
 /// so controllers and services never deal with status codes:
 ///   DomainValidationException / RequestValidationException -> 400,
-///   NotFoundException -> 404, DomainConflictException -> 409.
+///   NotFoundException -> 404, DomainConflictException / ConcurrencyConflictException -> 409.
 /// Anything else falls through to the default handler: 500 without details.
 /// </summary>
 public sealed class ApiExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
@@ -32,6 +32,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problemDetailsSer
             },
             NotFoundException e => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = e.Message },
             DomainConflictException e => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = e.Message },
+            ConcurrencyConflictException e => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = e.Message },
             _ => null,
         };
 

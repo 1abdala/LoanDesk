@@ -298,6 +298,37 @@ public class LoanApplicationTests
         Assert.Throws<DomainConflictException>(() => application.Approve(Approver, reason: null, Now));
     }
 
+    // ----- Queue order and concurrency -----
+
+    [Fact]
+    public void Submitted_time_is_set_on_first_submission_and_kept_on_resubmission()
+    {
+        var application = DraftReadyToSubmit();
+        Assert.Null(application.SubmittedAtUtc);
+
+        application.Submit(Applicant, Eligible, Now.AddDays(1));
+        application.StartReview(Officer, Now.AddDays(2));
+        application.RequestInformation(Officer, "Please upload accounts.", Now.AddDays(2));
+        application.Resubmit(Applicant, Eligible, null, Now.AddDays(5));
+
+        Assert.Equal(Now.AddDays(1), application.SubmittedAtUtc); // keeps its place in the queue
+    }
+
+    [Fact]
+    public void Version_increases_on_every_change_but_not_on_a_refused_action()
+    {
+        var application = LoanApplication.CreateDraft(Applicant, CompleteDetails(), Now);
+        var versions = new List<int> { application.Version };
+
+        application.UpdateDetails(CompleteDetails(), Now);                       versions.Add(application.Version);
+        application.AddDocument("a.pdf", "s.pdf", 10, Now);                      versions.Add(application.Version);
+        application.Submit(Applicant, Eligible, Now);                            versions.Add(application.Version);
+        Assert.Throws<DomainConflictException>(() => application.Approve(Approver, "x", Now));
+        versions.Add(application.Version);
+
+        Assert.Equal([0, 1, 2, 3, 3], versions);
+    }
+
     // ----- Audit trail (US-12) -----
 
     [Fact]

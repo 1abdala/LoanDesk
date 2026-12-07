@@ -6,4 +6,9 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Lets the integration tests use internal classes such as the repository. -->
+    <InternalsVisibleTo Include="LoanDesk.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

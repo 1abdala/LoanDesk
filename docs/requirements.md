@@ -3,7 +3,7 @@
 | Item          | Value                                  |
 |---------------|----------------------------------------|
 | Document      | Requirements Specification             |
-| Version       | 1.2 (adds lockout to NFR-01, KL-01 – KL-03) |
+| Version       | 1.3 (adds KL-04, KL-05)                |
 | Date          | 2026-12-07                             |
 | Status        | Approved by client (2026-12-07)        |
 | Related docs  | process-flow.md, user-stories.md, uat-test-cases.md |
@@ -198,6 +198,8 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | KL-01 | **Access tokens cannot be revoked.** A JWT stays valid until it expires (60 minutes). | A role change or a removed account takes effect only at the user's next login, and a stolen token can be used until it expires. | Short token lifetime (60 min, 30 s clock skew). Future: short-lived access tokens plus refresh tokens that can be revoked, or a token deny-list. |
 | KL-02 | **Registration reveals whether an email is already registered** ("This email is already registered", US-01 #2). | An attacker could check whether a given email has an account. | Accepted trade-off for usability. Login does not reveal it. Future: an email-confirmation flow with the same answer for new and existing emails. |
 | KL-03 | **Lockout can be abused to block a real user** by entering wrong passwords on purpose. | The affected user cannot log in for 15 minutes. | The lockout is time-limited. Future: rate limiting per IP address, CAPTCHA after repeated failures, and alerts on unusual failure rates. |
+| KL-04 | **Uploaded files are not scanned for malware.** The checks confirm size, extension and that the content starts like a PDF (`%PDF-`), but not that the file is safe to open. | A malicious PDF could reach a Loan Officer's computer when downloaded. | Downloads are always sent as attachments with `nosniff`, never shown inline. Future: Microsoft Defender for Storage malware scanning, or a scanning service, before a file is made visible to staff. |
+| KL-05 | **Documents are stored on the server's local disk** (`App_Data/uploads`; on Azure App Service the persistent `/home` share). | Works for a single instance. Scaling out to several instances or regions needs shared storage. Backups depend on App Service backups. | All file access goes through `IDocumentStorage`, so moving to Azure Blob Storage needs only a new Infrastructure class and configuration. The application code stays the same. |
 
 ### 7.2 Future enhancements
 

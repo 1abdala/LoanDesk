@@ -34,6 +34,15 @@ public sealed class LoanApplication
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime LastUpdatedAtUtc { get; private set; }
 
+    /// <summary>First submission (T1). Not changed by resubmission, so the queue stays first come, first served.</summary>
+    public DateTime? SubmittedAtUtc { get; private set; }
+
+    /// <summary>
+    /// Increased on every change. Used as an optimistic concurrency token: if two users
+    /// change the same application at the same time, the second save is refused.
+    /// </summary>
+    public int Version { get; private set; }
+
     public IReadOnlyCollection<SupportingDocument> Documents => _documents.AsReadOnly();
     public IReadOnlyCollection<AuditEntry> AuditEntries => _auditEntries.AsReadOnly();
 
@@ -52,7 +61,7 @@ public sealed class LoanApplication
     {
         EnsureEditable();
         Details = details;
-        LastUpdatedAtUtc = utcNow;
+        Touch(utcNow);
     }
 
     public SupportingDocument AddDocument(string originalFileName, string storedFileName, long sizeBytes, DateTime utcNow)
@@ -65,7 +74,7 @@ public sealed class LoanApplication
 
         var document = new SupportingDocument(originalFileName, storedFileName, sizeBytes, utcNow);
         _documents.Add(document);
-        LastUpdatedAtUtc = utcNow;
+        Touch(utcNow);
         return document;
     }
 
@@ -75,13 +84,16 @@ public sealed class LoanApplication
         var document = _documents.SingleOrDefault(d => d.Id == documentId)
             ?? throw new DomainValidationException("Document not found on this application.");
         _documents.Remove(document);
-        LastUpdatedAtUtc = utcNow;
+        Touch(utcNow);
     }
 
     /// <summary>T1. Requires complete details, at least one document and passing eligibility rules.</summary>
-    public void Submit(Actor applicant, IEligibilityPolicy eligibility, DateTime utcNow) =>
+    public void Submit(Actor applicant, IEligibilityPolicy eligibility, DateTime utcNow)
+    {
         ApplyTransition(LoanAction.Submit, applicant, comment: null, utcNow,
             guard: () => EnsureReadyForSubmission(eligibility, utcNow));
+        SubmittedAtUtc ??= utcNow;
+    }
 
     /// <summary>T4. Same checks as Submit (A-10).</summary>
     public void Resubmit(Actor applicant, IEligibilityPolicy eligibility, string? comment, DateTime utcNow) =>
@@ -153,9 +165,15 @@ public sealed class LoanApplication
 
         var fromStatus = Status;
         Status = transition.To;
-        LastUpdatedAtUtc = utcNow;
+        Touch(utcNow);
         _auditEntries.Add(new AuditEntry(
             action, fromStatus, Status, actor, trimmedComment, recommendation, utcNow));
+    }
+
+    private void Touch(DateTime utcNow)
+    {
+        LastUpdatedAtUtc = utcNow;
+        Version++;
     }
 
     private void EnsureEditable()

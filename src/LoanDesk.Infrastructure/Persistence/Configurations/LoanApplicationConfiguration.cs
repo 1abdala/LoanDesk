@@ -17,8 +17,13 @@ internal sealed class LoanApplicationConfiguration : IEntityTypeConfiguration<Lo
         builder.Property(a => a.ApplicantId).HasMaxLength(450).IsRequired(); // 450 = Identity user id length
         builder.Property(a => a.RecommendedByUserId).HasMaxLength(450);
 
-        builder.HasIndex(a => a.ApplicantId); // "My applications"
-        builder.HasIndex(a => a.Status);      // review queues and dashboard counts
+        builder.HasIndex(a => a.ApplicantId);    // "My applications"
+        builder.HasIndex(a => a.Status);         // review queues and dashboard counts
+        builder.HasIndex(a => a.SubmittedAtUtc); // queue order: oldest submission first
+
+        // Optimistic concurrency: EF adds "WHERE Version = <value when loaded>" to every
+        // UPDATE. If another user saved in between, 0 rows match and EF throws.
+        builder.Property(a => a.Version).IsConcurrencyToken();
 
         // Value object stored as columns of the same table (no separate table, no join).
         builder.ComplexProperty(a => a.Details, details =>

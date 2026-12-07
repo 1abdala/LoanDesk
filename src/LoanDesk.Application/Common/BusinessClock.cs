@@ -9,4 +9,8 @@ public static class BusinessClock
     public static readonly TimeSpan MalaysiaOffset = TimeSpan.FromHours(8);
 
     public static DateOnly MalaysiaDate(DateTime utc) => DateOnly.FromDateTime(utc + MalaysiaOffset);
+
+    /// <summary>The UTC moment at which the given Malaysian date starts (00:00 MYT = 16:00 UTC the day before).</summary>
+    public static DateTime StartOfMalaysianDayUtc(DateOnly date) =>
+        DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue) - MalaysiaOffset, DateTimeKind.Utc);
 }

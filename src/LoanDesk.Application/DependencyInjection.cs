@@ -1,5 +1,6 @@
 using LoanDesk.Application.Eligibility;
 using LoanDesk.Application.LoanApplications;
+using LoanDesk.Application.Review;
 using LoanDesk.Domain.LoanApplications;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,6 +21,7 @@ public static class DependencyInjection
 
         services.AddScoped<IEligibilityPolicy, EligibilityRules>();
         services.AddScoped<ApplicantApplicationService>();
+        services.AddScoped<StaffApplicationService>();
 
         return services;
     }
