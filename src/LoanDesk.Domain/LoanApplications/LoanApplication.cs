@@ -1,0 +1,194 @@
+using LoanDesk.Domain.Common;
+
+namespace LoanDesk.Domain.LoanApplications;
+
+/// <summary>
+/// Aggregate root for an SME loan application. All changes go through its
+/// methods, which enforce the state machine and write the audit trail.
+/// </summary>
+public sealed class LoanApplication
+{
+    public const int MaxDocuments = 5; // A-05
+
+    private readonly List<SupportingDocument> _documents = [];
+    private readonly List<AuditEntry> _auditEntries = [];
+
+    private LoanApplication() { } // for EF Core
+
+    private LoanApplication(string applicantId, LoanApplicationDetails details, DateTime utcNow)
+    {
+        Id = Guid.CreateVersion7();
+        ApplicantId = applicantId;
+        Details = details;
+        Status = ApplicationStatus.Draft;
+        CreatedAtUtc = utcNow;
+        LastUpdatedAtUtc = utcNow;
+    }
+
+    public Guid Id { get; private set; }
+    public string ApplicantId { get; private set; } = string.Empty;
+    public LoanApplicationDetails Details { get; private set; } = LoanApplicationDetails.Empty;
+    public ApplicationStatus Status { get; private set; }
+    public Recommendation? Recommendation { get; private set; }
+    public string? RecommendedByUserId { get; private set; }
+    public DateTime CreatedAtUtc { get; private set; }
+    public DateTime LastUpdatedAtUtc { get; private set; }
+
+    public IReadOnlyCollection<SupportingDocument> Documents => _documents.AsReadOnly();
+    public IReadOnlyCollection<AuditEntry> AuditEntries => _auditEntries.AsReadOnly();
+
+    // ----- Applicant actions -------------------------------------------------
+
+    public static LoanApplication CreateDraft(Actor applicant, LoanApplicationDetails details, DateTime utcNow)
+    {
+        var application = new LoanApplication(applicant.UserId, details, utcNow);
+        application._auditEntries.Add(new AuditEntry(
+            LoanAction.Create, fromStatus: null, ApplicationStatus.Draft, applicant,
+            comment: null, recommendation: null, utcNow));
+        return application;
+    }
+
+    public void UpdateDetails(LoanApplicationDetails details, DateTime utcNow)
+    {
+        EnsureEditable();
+        Details = details;
+        LastUpdatedAtUtc = utcNow;
+    }
+
+    public SupportingDocument AddDocument(string originalFileName, string storedFileName, long sizeBytes, DateTime utcNow)
+    {
+        EnsureEditable();
+        if (_documents.Count >= MaxDocuments)
+        {
+            throw new DomainValidationException($"Maximum {MaxDocuments} documents per application.");
+        }
+
+        var document = new SupportingDocument(originalFileName, storedFileName, sizeBytes, utcNow);
+        _documents.Add(document);
+        LastUpdatedAtUtc = utcNow;
+        return document;
+    }
+
+    public void RemoveDocument(Guid documentId, DateTime utcNow)
+    {
+        EnsureEditable();
+        var document = _documents.SingleOrDefault(d => d.Id == documentId)
+            ?? throw new DomainValidationException("Document not found on this application.");
+        _documents.Remove(document);
+        LastUpdatedAtUtc = utcNow;
+    }
+
+    /// <summary>T1. Eligibility rules are checked by the application service before this call.</summary>
+    public void Submit(Actor applicant, DateTime utcNow) =>
+        ApplyTransition(LoanAction.Submit, applicant, comment: null, utcNow, guard: EnsureReadyForSubmission);
+
+    /// <summary>T4.</summary>
+    public void Resubmit(Actor applicant, string? comment, DateTime utcNow) =>
+        ApplyTransition(LoanAction.Resubmit, applicant, comment, utcNow, guard: EnsureReadyForSubmission);
+
+    // ----- Loan Officer actions ----------------------------------------------
+
+    /// <summary>T2.</summary>
+    public void StartReview(Actor officer, DateTime utcNow) =>
+        ApplyTransition(LoanAction.StartReview, officer, comment: null, utcNow);
+
+    /// <summary>T3.</summary>
+    public void RequestInformation(Actor officer, string? comment, DateTime utcNow) =>
+        ApplyTransition(LoanAction.RequestInfo, officer, comment, utcNow);
+
+    /// <summary>T5.</summary>
+    public void Recommend(Actor officer, Recommendation recommendation, string? comment, DateTime utcNow)
+    {
+        ApplyTransition(LoanAction.Recommend, officer, comment, utcNow, recommendation: recommendation);
+        Recommendation = recommendation;
+        RecommendedByUserId = officer.UserId;
+    }
+
+    // ----- Approver actions --------------------------------------------------
+
+    /// <summary>T6.</summary>
+    public void Approve(Actor approver, string? reason, DateTime utcNow) =>
+        ApplyTransition(LoanAction.Approve, approver, reason, utcNow, guard: () => EnsureFourEyes(approver));
+
+    /// <summary>T7.</summary>
+    public void Reject(Actor approver, string? reason, DateTime utcNow) =>
+        ApplyTransition(LoanAction.Reject, approver, reason, utcNow, guard: () => EnsureFourEyes(approver));
+
+    /// <summary>T8. Clears the recommendation so the officer must recommend again.</summary>
+    public void ReturnForReview(Actor approver, string? comment, DateTime utcNow)
+    {
+        ApplyTransition(LoanAction.ReturnForReview, approver, comment, utcNow);
+        Recommendation = null;
+        RecommendedByUserId = null;
+    }
+
+    // ----- Rules -------------------------------------------------------------
+
+    /// <summary>
+    /// The one place where Status changes. Order of checks:
+    /// 1. is the transition allowed from the current status (409),
+    /// 2. is a required comment present (400),
+    /// 3. action-specific guard.
+    /// Nothing is changed until all checks pass, so a failed action leaves no audit entry.
+    /// </summary>
+    private void ApplyTransition(
+        LoanAction action,
+        Actor actor,
+        string? comment,
+        DateTime utcNow,
+        Action? guard = null,
+        Recommendation? recommendation = null)
+    {
+        var transition = LoanApplicationStateMachine.GetTransition(Status, action);
+
+        var trimmedComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        if (transition.CommentRequired && trimmedComment is null)
+        {
+            throw new DomainValidationException("A comment or reason is required for this action.");
+        }
+
+        guard?.Invoke();
+
+        var fromStatus = Status;
+        Status = transition.To;
+        LastUpdatedAtUtc = utcNow;
+        _auditEntries.Add(new AuditEntry(
+            action, fromStatus, Status, actor, trimmedComment, recommendation, utcNow));
+    }
+
+    private void EnsureEditable()
+    {
+        if (!LoanApplicationStateMachine.IsEditable(Status))
+        {
+            throw new DomainConflictException(
+                $"The application cannot be changed while it is in status '{Status}'.");
+        }
+    }
+
+    private void EnsureReadyForSubmission()
+    {
+        var errors = Details.MissingRequiredFields()
+            .Select(field => $"{field} is required.")
+            .ToList();
+
+        if (_documents.Count == 0)
+        {
+            errors.Add("At least one supporting document is required.");
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new DomainValidationException(errors);
+        }
+    }
+
+    /// <summary>A-04: the user who recommended cannot make the final decision.</summary>
+    private void EnsureFourEyes(Actor approver)
+    {
+        if (approver.UserId == RecommendedByUserId)
+        {
+            throw new DomainConflictException(
+                "The user who recommended an application cannot make the final decision.");
+        }
+    }
+}
