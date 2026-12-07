@@ -1,16 +1,25 @@
 using LoanDesk.Domain.LoanApplications;
 using LoanDesk.Infrastructure.Persistence.Converters;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace LoanDesk.Infrastructure.Persistence;
 
-public sealed class LoanDeskDbContext(DbContextOptions<LoanDeskDbContext> options) : DbContext(options)
+/// <summary>
+/// One database for the loan data and the ASP.NET Core Identity tables (AspNetUsers, AspNetRoles, ...).
+/// </summary>
+public sealed class LoanDeskDbContext(DbContextOptions<LoanDeskDbContext> options)
+    : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Identity's own table mappings must be applied first.
+        base.OnModelCreating(modelBuilder);
+
         // Picks up every IEntityTypeConfiguration<T> class in this assembly.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(LoanDeskDbContext).Assembly);
     }

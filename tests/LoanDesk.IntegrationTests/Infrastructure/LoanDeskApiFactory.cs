@@ -21,9 +21,18 @@ public sealed class LoanDeskApiFactory : WebApplicationFactory<Program>
     // so one connection is kept open for the lifetime of the factory.
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
+    /// <summary>Test-only key. Real keys live in user-secrets / Azure configuration.</summary>
+    public const string TestSigningKey = "integration-tests-signing-key-not-a-real-secret-0123456789";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         _connection.Open();
+
+        // "Testing" environment: appsettings.Development.json, the demo seeder and
+        // Swagger are not used, so tests depend only on what they set up themselves.
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:LoanDesk", "replaced-by-sqlite-below");
+        builder.UseSetting("Jwt:SigningKey", TestSigningKey);
 
         builder.ConfigureTestServices(services =>
         {
