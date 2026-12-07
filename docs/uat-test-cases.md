@@ -1,0 +1,190 @@
+# LoanDesk – User Acceptance Test (UAT) Cases
+
+| Item          | Value                                           |
+|---------------|-------------------------------------------------|
+| Document      | UAT Test Cases                                  |
+| Version       | 0.1 (draft for client review)                   |
+| Date          | 2026-12-07                                      |
+| Status        | Awaiting review                                 |
+| Related docs  | user-stories.md (US-01 – US-14), requirements.md |
+
+---
+
+## 1. Purpose and how to use this document
+
+These tests let the client confirm that LoanDesk does what was agreed in the user stories. They are written for a **business user**: every step uses the web screens, and no technical tools are needed.
+
+**How to run the tests**
+1. Run the tests **in order**. Later tests use applications created by earlier ones. This mirrors a real loan's journey from application to decision.
+2. Follow each step exactly and compare what you see with the **Expected result**.
+3. In **Actual result**, write what happened. If it matched, "As expected" is enough.
+4. Mark **Pass** if the actual result matches the expected result, otherwise **Fail**. For a failure, write down what you saw (take a screenshot if possible) and give it to the development team. Each failure is logged in DEBUGGING.md.
+5. Screen and button names may differ slightly from this document once the screens are built. The document will be updated before the formal UAT run.
+
+## 2. Test environment and data
+
+| Item | Value |
+|------|-------|
+| Environment | LoanDesk demo site on Azure – URL to be added after deployment |
+| Browser | Latest Chrome or Edge |
+| Time zone | All times on screen are Malaysia time (MYT) |
+
+**Test accounts** (all fictional; passwords are given to the tester separately and are never written in this document)
+
+| Account | Role |
+|---------|------|
+| `aminah@kedaimaju.demo` | Applicant – Kedai Maju Sdn Bhd |
+| `raj@tekniksinar.demo` | Applicant – Teknik Sinar Sdn Bhd |
+| `officer1@loandesk.demo` | Loan Officer |
+| `approver1@loandesk.demo` | Approver |
+| `officerapprover@loandesk.demo` | Loan Officer **and** Approver |
+| `admin@loandesk.demo` | Admin |
+| `tester.new@kedaimaju.demo` | Not yet registered – used in UAT-01 |
+
+**Test files** (provided in the `docs/uat-files/` folder)
+
+| File | Description |
+|------|-------------|
+| `financial-statement.pdf` | Valid PDF, about 1 MB |
+| `ssm-certificate.pdf` | Valid PDF, about 200 KB |
+| `exactly-5mb.pdf` | Valid PDF, exactly 5 MB |
+| `too-large.pdf` | Valid PDF, about 6 MB |
+| `not-really-a-pdf.pdf` | A Word document renamed to `.pdf` |
+| `letter.docx` | A Word document |
+
+**Date rule for company-age tests:** "today" means the day the test is run. Example: if the test is run on 15 Jan 2027, then "today minus 2 years" is 15 Jan 2025.
+
+---
+
+## 3. Test cases
+
+### 3.1 Registration and login (US-01)
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-01 | US-01 | 1. Open the LoanDesk home page and click **Register**.<br>2. Enter email `tester.new@kedaimaju.demo` and a password such as `Kedai#2026x`.<br>3. Click **Register**, then log in with the same details. | Registration succeeds. After logging in you see an empty "My applications" page. | | |
+| UAT-02 | US-01 | 1. Log out and click **Register**.<br>2. Enter email `aminah@kedaimaju.demo` (already exists) and any valid password.<br>3. Click **Register**. | Message "This email is already registered". No new account is created. | | |
+| UAT-03 | US-01 | 1. Click **Register** and enter a new email with password `abc`.<br>2. Click **Register**. | The password rules are shown (at least 8 characters, mixed character types). The account is not created. | | |
+| UAT-04 | US-01 | 1. Log in as `aminah@kedaimaju.demo` with a wrong password. | Message "Invalid email or password". You are not logged in. | | |
+
+### 3.2 Draft and documents (US-02, US-03)
+
+*Log in as `aminah@kedaimaju.demo` for UAT-05 to UAT-10.*
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-05 | US-02 | 1. Click **New application**.<br>2. Enter: Company `Kedai Maju Sdn Bhd`, SSM no. `202001012345`, date of incorporation **today minus 3 years**, industry `Retail`, annual revenue `850000`, amount `150000`, purpose `Purchase of delivery van`, tenure `36`.<br>3. Click **Save draft**. | The application is saved with status **Draft**. The timeline shows one entry, "Created". **Write down the application number:** ______ (called "App A" below). | | |
+| UAT-06 | US-02 | 1. On App A, change the amount to `180000` and click **Save draft**.<br>2. Log out, log back in and open App A. | The amount shows RM 180,000.00 and the status is still **Draft**. | | |
+| UAT-07 | US-02 | 1. On App A, type `-500` in the amount field and click **Save draft**. | An error appears next to the amount field. The saved amount is still RM 180,000.00. | | |
+| UAT-08 | US-03 | 1. On App A, upload `financial-statement.pdf`.<br>2. Upload `exactly-5mb.pdf`. | Both files appear in the document list with name, size and upload date. | | |
+| UAT-09 | US-03 | 1. On App A, upload `too-large.pdf`.<br>2. Upload `letter.docx`.<br>3. Upload `not-really-a-pdf.pdf`. | 1: "Maximum file size is 5 MB".<br>2 and 3: "Only PDF files are allowed".<br>None of these files are added to the list. | | |
+| UAT-10 | US-03 | 1. On App A, upload `ssm-certificate.pdf` three times, so there are 5 documents in total.<br>2. Try to upload `ssm-certificate.pdf` a 6th time.<br>3. Delete `exactly-5mb.pdf` and two of the copies of `ssm-certificate.pdf`. | 2: "Maximum 5 documents per application"; the 6th file is not added.<br>3: The deleted files disappear. 2 documents remain. | | |
+
+### 3.3 Submission and eligibility (US-04)
+
+*Still logged in as `aminah@kedaimaju.demo`. UAT-11 to UAT-15 use a second application, "App B", which is never meant to pass.*
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-11 | US-04 | 1. Create **New application** "App B" with the same details as UAT-05, but **do not upload any documents**.<br>2. Click **Submit**. | Submission is refused with "At least one supporting document is required". Status stays **Draft**. | | |
+| UAT-12 | US-04 | 1. On App B, upload `ssm-certificate.pdf`.<br>2. Set the amount to `19999.99` and click **Submit**.<br>3. Set the amount to `1000000.01` and click **Submit**. | Both attempts are refused with "Requested amount must be between RM 20,000 and RM 1,000,000". Status stays **Draft**. | | |
+| UAT-13 | US-04 | 1. On App B, set the amount to `20000`, set tenure to `5` and click **Submit**.<br>2. Set tenure to `61` and click **Submit**. | Both attempts are refused with a message that tenure must be 6 – 60 months. **No amount error is shown**, which confirms that RM 20,000 is accepted. | | |
+| UAT-14 | US-04 | 1. On App B, set tenure to `60`, set date of incorporation to **today minus 2 years plus 1 day** (one day short of 2 years) and click **Submit**. | Refused with "Company must have been trading for at least 2 years". **No tenure error is shown**, which confirms that 60 months is accepted. | | |
+| UAT-15 | US-04 | 1. On App B, set amount `5000`, tenure `72`, incorporation **today minus 1 year** and click **Submit**. | **All three** errors (amount, tenure, company age) are shown together. Status stays **Draft**. | | |
+| UAT-16 | US-04 | 1. On App B, set amount `1000000`, tenure `6` and incorporation **exactly today minus 2 years**, then click **Submit**. | Submission succeeds and the status becomes **Submitted**. This confirms that the upper amount limit, the lower tenure limit and exactly 2 years are all accepted. | | |
+| UAT-17 | US-04 | 1. Open App A (2 documents, amount RM 180,000, tenure 36) and click **Submit**.<br>2. Look for an **Edit** or **Save draft** button. | Status becomes **Submitted**, and the timeline shows "Submitted". Editing is no longer available. | | |
+
+### 3.4 Applicant visibility (US-05)
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-18 | US-05 | 1. As `aminah@kedaimaju.demo`, open **My applications**. | Only Aminah's applications are listed (App A, App B and any seeded ones), each with company, amount, status and last updated date. | | |
+| UAT-19 | US-05 | 1. Log in as `raj@tekniksinar.demo`.<br>2. In the browser address bar, replace the application number in the URL with App A's number and press Enter. | The page shows "Application not found". None of Aminah's details are visible. | | |
+
+### 3.5 Loan Officer review (US-07, US-08, US-06, US-09)
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-20 | US-07 | 1. Log in as `officer1@loandesk.demo` and open the **Review queue**. | Submitted and in-progress applications are listed, oldest submission first. **No Draft applications are shown.** | | |
+| UAT-21 | US-07 | 1. In the queue, filter **Status = Submitted** and **Amount RM 100,000 – RM 200,000**. | Only Submitted applications with an amount in that range are shown. App A (RM 180,000) is included and App B (RM 1,000,000) is not. | | |
+| UAT-22 | US-07 | 1. Open App A and click **Start review**.<br>2. Click `financial-statement.pdf`. | Status becomes **Under Review**. The timeline shows the step with officer1's name. The PDF opens or downloads. | | |
+| UAT-23 | US-08 | 1. On App A, click **Request information** with an empty comment.<br>2. Enter the comment `Please upload your 2025 audited accounts.` and click **Request information**. | 1: "A comment is required"; the status does not change.<br>2: Status becomes **Info Requested**, and the comment appears in the timeline. | | |
+| UAT-24 | US-08 | 1. Open App B (status Submitted, not yet under review) and look for **Request information**. | The action is not available (or is refused) because the review has not started. Status stays **Submitted**. | | |
+| UAT-25 | US-06 | 1. Log in as `aminah@kedaimaju.demo` and open App A.<br>2. Read the message at the top.<br>3. Upload `ssm-certificate.pdf` and click **Resubmit**. | 2: The officer's comment "Please upload your 2025 audited accounts." is shown prominently.<br>3: Status becomes **Submitted**, and the timeline shows the resubmission. | | |
+| UAT-26 | US-09 | 1. Log in as `officer1@loandesk.demo`, open App A and click **Start review**.<br>2. Click **Recommend** without choosing Approve or Reject and without a comment.<br>3. Choose **Recommend approve**, enter `Healthy cash flow, 3 years of trading history.` and confirm. | 2: A validation message appears; the status does not change.<br>3: Status becomes **Pending Approval**. The timeline shows the recommendation and comment. | | |
+
+### 3.6 Approver decision (US-10, US-11)
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-27 | US-10 | 1. Log in as `approver1@loandesk.demo`.<br>2. Look at the menu and open the **Approval queue**.<br>3. Open App A. | 2: Only **Pending Approval** applications are listed, each showing the officer's recommendation. There is no officer review queue in the menu.<br>3: All details, documents and the full timeline are shown read-only, with no edit controls. The only actions are **Approve**, **Reject** and **Return for review**. | | |
+| UAT-28 | US-11 | 1. On App A, click **Return for review** with an empty comment.<br>2. Enter `Please confirm the van quotation is attached.` and click **Return for review**. | 1: "A comment is required"; the status does not change.<br>2: Status becomes **Under Review**. App A leaves the approval queue. | | |
+| UAT-29 | US-10 | 1. Log in as `officerapprover@loandesk.demo`.<br>2. Open App A in the review queue and click **Recommend approve** with comment `Quotation verified.`<br>3. Go to the **Approval queue**, open App A and click **Approve** with reason `Test`. | 2: Status becomes **Pending Approval**.<br>3: The decision is refused with "The user who recommended an application cannot make the final decision". Status stays **Pending Approval**. | | |
+| UAT-30 | US-10 | 1. Log in as `approver1@loandesk.demo` and open App A.<br>2. Click **Approve** with an empty reason.<br>3. Enter `Meets credit policy; recommended by officer.` and click **Approve**. | 2: "A reason is required"; the status does not change.<br>3: Status becomes **Approved**. The timeline shows approver1 and the reason. No further actions are available. | | |
+| UAT-31 | US-10 | 1. As `officer1@loandesk.demo`, open App B, click **Start review**, then **Recommend reject** with comment `Amount too high relative to revenue.`<br>2. Log in as `approver1@loandesk.demo`, open App B and click **Reject** with reason `Exposure exceeds 100% of annual revenue.` | Status becomes **Rejected**. The timeline shows the reason. No further actions are available. | | |
+
+### 3.7 Audit trail (US-12)
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-32 | US-12 | 1. Log in as `officer1@loandesk.demo` and open App A from the Review queue (filter Status = Approved). | The timeline is shown **newest first**, and each entry shows person, role, MYT date and time, from-status, to-status and comment. **Expected entries for App A, listed here oldest to newest:** Created → Submitted → Under Review → Info Requested → Submitted → Under Review → Pending Approval → Under Review (returned) → Pending Approval → Approved. There is no edit or delete option on any entry. | | |
+| UAT-33 | US-12 | 1. Compare App A's timeline before and after the refused decision in UAT-29. | The refused attempt did **not** create a timeline entry. | | |
+| UAT-40 | US-05 | 1. Log in as `aminah@kedaimaju.demo` and open App A (Approved).<br>2. Read the timeline.<br>3. Open App B (Rejected). | 2: The status changes are shown, and so is the comment "Please upload your 2025 audited accounts." The texts "Healthy cash flow…", "Please confirm the van quotation…", "Quotation verified." and "Meets credit policy…" are **not** shown.<br>3: The message "Your application was not approved. Please contact the bank for details." is shown. The internal texts "Amount too high…" and "Exposure exceeds…" are **not** shown. | | |
+
+> **Note:** US-12 #1 describes the "8 entries" path without a return for review. App A has 10 entries because UAT-28 returned it once. The seeded application "Kedai Maju – Delivery Van (Approved)" follows exactly the 8-entry path and can be used to check that case.
+
+### 3.8 Dashboard (US-13)
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-34 | US-13 | 1. Log in as `officer1@loandesk.demo` and open the **Dashboard**.<br>2. Compare the counts with the review queue (filter by each status). | The count per status matches the queue. Drafts are not counted. | | |
+| UAT-35 | US-13 | 1. On the Dashboard, read **Average total time** and **Average bank processing time**. | Both averages are shown in days with one decimal, and bank processing time is less than or equal to total time. *(Exact expected values will be calculated from the final seed data and added here before the formal UAT run.)* | | |
+
+### 3.9 Administration and access control (US-14, plus role checks from US-07, US-10, US-13)
+
+| ID | Story | Steps | Expected result | Actual result | Pass/Fail |
+|----|-------|-------|-----------------|---------------|-----------|
+| UAT-36 | US-14 | 1. Log in as `admin@loandesk.demo` and open **Users**.<br>2. Create `officer2@loandesk.demo` with role **Loan Officer** and a temporary password.<br>3. Log out and log in as `officer2@loandesk.demo`. | officer2 can log in and sees the **Review queue** and **Dashboard**, but not the Approval queue or Users. | | |
+| UAT-37 | US-14 | 1. As admin, remove the **Approver** role from `officerapprover@loandesk.demo`.<br>2. Log in as `officerapprover@loandesk.demo`. | The Approval queue no longer appears in the menu. | | |
+| UAT-38 | US-07, US-13, US-14 | 1. Log in as `aminah@kedaimaju.demo`.<br>2. Type the Review queue address, then the Dashboard address, then the Users address directly into the browser. | Each page shows "Access denied". No data is shown. | | |
+| UAT-39 | US-10 | 1. Log in as `officer1@loandesk.demo` and type the Approval queue address directly into the browser. | "Access denied". | | |
+
+---
+
+## 4. Results summary
+
+*Completed after the UAT run.*
+
+| Total cases | Passed | Failed | Not run | Run by | Date |
+|-------------|--------|--------|---------|--------|------|
+| 40 | | | | | |
+
+**Defects found:** see DEBUGGING.md (each failure gets an entry with the matching UAT ID).
+
+## 5. Sign-off
+
+| Role | Name | Decision (Accept / Accept with conditions / Reject) | Date |
+|------|------|-----------------------------------------------------|------|
+| Client representative | | | |
+| Business analyst | | | |
+
+## 6. Coverage
+
+| Story | UAT cases |
+|-------|-----------|
+| US-01 | UAT-01 – UAT-04 |
+| US-02 | UAT-05 – UAT-07 |
+| US-03 | UAT-08 – UAT-10 |
+| US-04 | UAT-11 – UAT-17 |
+| US-05 | UAT-18, UAT-19, UAT-40 |
+| US-06 | UAT-25 |
+| US-07 | UAT-20 – UAT-22, UAT-38 |
+| US-08 | UAT-23, UAT-24 |
+| US-09 | UAT-26 |
+| US-10 | UAT-27, UAT-29 – UAT-31, UAT-39 |
+| US-11 | UAT-28 |
+| US-12 | UAT-32, UAT-33 |
+| US-13 | UAT-34, UAT-35, UAT-38 |
+| US-14 | UAT-36 – UAT-38 |
+
+Every user story is covered by at least one UAT case. API-only checks (for example the exact 403 and 409 status codes) are covered by the automated integration tests rather than by UAT, because UAT checks behaviour a business user can see.
