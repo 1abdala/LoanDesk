@@ -1,4 +1,5 @@
 using LoanDesk.Api.Auth;
+using LoanDesk.Application.Documents;
 using LoanDesk.Application.LoanApplications;
 using LoanDesk.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
@@ -54,4 +55,41 @@ public sealed class MyApplicationsController(ApplicantApplicationService service
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public Task<LoanApplicationResponse> Submit(Guid id, SubmitRequest? request, CancellationToken ct) =>
         service.SubmitAsync(CurrentApplicant, id, request?.Comment, ct);
+
+    // ----- Documents (US-03) -----
+
+    /// <summary>Upload one PDF as multipart/form-data, field name "file".</summary>
+    [HttpPost("{id:guid}/documents")]
+    [RequestSizeLimit(DocumentRules.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = DocumentRules.MaxRequestBytes)]
+    [ProducesResponseType<DocumentResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UploadDocument(Guid id, IFormFile file, CancellationToken ct)
+    {
+        await using var content = file.OpenReadStream();
+        var document = await service.UploadDocumentAsync(CurrentApplicant, id, file.FileName, file.Length, content, ct);
+        return CreatedAtAction(nameof(DownloadDocument), new { id, documentId = document.Id }, document);
+    }
+
+    /// <summary>Download as an attachment (never displayed inline in the browser).</summary>
+    [HttpGet("{id:guid}/documents/{documentId:guid}")]
+    [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadDocument(Guid id, Guid documentId, CancellationToken ct)
+    {
+        var download = await service.DownloadDocumentAsync(CurrentApplicant, id, documentId, ct);
+        return File(download.Content, "application/pdf", download.FileName); // File() disposes the stream
+    }
+
+    [HttpDelete("{id:guid}/documents/{documentId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteDocument(Guid id, Guid documentId, CancellationToken ct)
+    {
+        await service.DeleteDocumentAsync(CurrentApplicant, id, documentId, ct);
+        return NoContent();
+    }
 }

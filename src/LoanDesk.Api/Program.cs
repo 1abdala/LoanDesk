@@ -13,6 +13,11 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("LoanDesk")
     ?? throw new InvalidOperationException("Connection string 'LoanDesk' is not configured.");
 
+// Uploaded PDFs: a folder outside wwwroot (relative paths are relative to the project folder).
+var documentStorageRoot = Path.Combine(
+    builder.Environment.ContentRootPath,
+    builder.Configuration["DocumentStorage:RootPath"] ?? "App_Data/uploads");
+
 // ----- Service registration (dependency injection container) -----
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddControllers()
@@ -22,7 +27,7 @@ builder.Services.AddProblemDetails(); // RFC 7807 error bodies (NFR-06)
 builder.Services.AddExceptionHandler<ApiExceptionHandler>(); // domain exceptions -> 400/404/409
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddInfrastructure(connectionString, documentStorageRoot);
 builder.Services.AddLoanDeskAuth();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<LoanDeskDbContext>(); // /health also checks the database connection
@@ -32,6 +37,13 @@ var app = builder.Build();
 // ----- HTTP request pipeline (middleware runs in this order for every request) -----
 app.UseExceptionHandler();   // runs ApiExceptionHandler; anything else -> 500 ProblemDetails, no stack trace
 app.UseStatusCodePages();    // empty 401/403/404 responses -> ProblemDetails body
+
+// Browsers must trust the Content-Type we send (e.g. never treat a download as HTML).
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    await next();
+});
 
 if (app.Environment.IsDevelopment())
 {

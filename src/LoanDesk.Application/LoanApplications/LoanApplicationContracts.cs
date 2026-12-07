@@ -63,6 +63,9 @@ public sealed record SubmitRequest([MaxLength(2000)] string? Comment);
 
 public sealed record DocumentResponse(Guid Id, string FileName, long SizeBytes, DateTime UploadedAtUtc);
 
+/// <summary>An open file stream plus the name to offer in the browser's download dialog.</summary>
+public sealed record DocumentDownload(Stream Content, string FileName);
+
 public sealed record LoanApplicationResponse(
     Guid Id,
     ApplicationStatus Status,

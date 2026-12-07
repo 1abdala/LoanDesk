@@ -1,7 +1,9 @@
+using LoanDesk.Application.Documents;
 using LoanDesk.Application.LoanApplications;
 using LoanDesk.Infrastructure.Identity;
 using LoanDesk.Infrastructure.Persistence;
 using LoanDesk.Infrastructure.Persistence.Repositories;
+using LoanDesk.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,15 +12,17 @@ namespace LoanDesk.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Registers database access and (later) file storage. Identity itself is
+    /// Registers database access and file storage. Identity itself is
     /// registered in LoanDesk.Api/Auth, because login is a web concern.
     /// </summary>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services, string connectionString, string documentStorageRoot)
     {
         // Scoped lifetime: one DbContext per HTTP request.
         services.AddDbContext<LoanDeskDbContext>(options => options.UseSqlServer(connectionString));
 
         services.AddScoped<ILoanApplicationRepository, LoanApplicationRepository>();
+        services.AddSingleton<IDocumentStorage>(new LocalDiskDocumentStorage(documentStorageRoot));
         services.AddScoped<DemoUserSeeder>();
 
         return services;

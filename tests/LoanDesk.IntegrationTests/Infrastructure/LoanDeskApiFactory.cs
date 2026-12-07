@@ -21,6 +21,10 @@ public sealed class LoanDeskApiFactory : WebApplicationFactory<Program>
     // so one connection is kept open for the lifetime of the factory.
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
+    /// <summary>Uploaded files go to a temporary folder that is deleted after the tests.</summary>
+    public string DocumentStoragePath { get; } =
+        Path.Combine(Path.GetTempPath(), "loandesk-tests", Guid.NewGuid().ToString("N"));
+
     /// <summary>Test-only key. Real keys live in user-secrets / Azure configuration.</summary>
     public const string TestSigningKey = "integration-tests-signing-key-not-a-real-secret-0123456789";
 
@@ -33,6 +37,7 @@ public sealed class LoanDeskApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:LoanDesk", "replaced-by-sqlite-below");
         builder.UseSetting("Jwt:SigningKey", TestSigningKey);
+        builder.UseSetting("DocumentStorage:RootPath", DocumentStoragePath);
 
         builder.ConfigureTestServices(services =>
         {
@@ -58,6 +63,10 @@ public sealed class LoanDeskApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) _connection.Dispose();
+        if (disposing)
+        {
+            _connection.Dispose();
+            if (Directory.Exists(DocumentStoragePath)) Directory.Delete(DocumentStoragePath, recursive: true);
+        }
     }
 }

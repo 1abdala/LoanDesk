@@ -38,16 +38,6 @@ public class MyApplicationsTests(LoanDeskApiFactory factory) : IClassFixture<Loa
         return (await response.Content.ReadFromJsonAsync<LoanApplicationResponse>(Json.Options))!;
     }
 
-    /// <summary>Document upload is part 2; until then documents are added directly through the domain.</summary>
-    private async Task AddDocumentDirectlyAsync(Guid applicationId)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<LoanDeskDbContext>();
-        var application = await db.LoanApplications.Include(a => a.Documents).SingleAsync(a => a.Id == applicationId);
-        application.AddDocument("financial-statement.pdf", $"{Guid.NewGuid():N}.pdf", 1_000_000, DateTime.UtcNow);
-        await db.SaveChangesAsync();
-    }
-
     // ----- Create and read (US-02, US-05) -----
 
     [Fact]
@@ -213,7 +203,7 @@ public class MyApplicationsTests(LoanDeskApiFactory factory) : IClassFixture<Loa
         // UAT-16 / UAT-17: boundary values RM 1,000,000 and 6 months are accepted.
         var client = await factory.CreateClientAsAsync(UserRole.Applicant);
         var created = await CreateAsync(client, EligibleDraft(amount: 1_000_000m, tenure: 6));
-        await AddDocumentDirectlyAsync(created.Id);
+        await DocumentApi.UploadPdfAsync(client, created.Id);
 
         var submit = await client.PostAsJsonAsync($"{BaseUrl}/{created.Id}/submit", new { });
 
@@ -238,7 +228,7 @@ public class MyApplicationsTests(LoanDeskApiFactory factory) : IClassFixture<Loa
         var applicant = await factory.CreateUserAsync(UserRole.Applicant);
         var client = await factory.CreateClientAsAsync(applicant);
         var created = await CreateAsync(client, EligibleDraft());
-        await AddDocumentDirectlyAsync(created.Id);
+        await DocumentApi.UploadPdfAsync(client, created.Id);
         await client.PostAsJsonAsync($"{BaseUrl}/{created.Id}/submit", new { });
 
         using (var scope = factory.Services.CreateScope())
