@@ -3,7 +3,7 @@
 | Item          | Value                                      |
 |---------------|--------------------------------------------|
 | Document      | Process Flow (As-Is and To-Be)             |
-| Version       | 1.1 (T8 guarded by A-04)                   |
+| Version       | 1.2 (dashboard implementation note)        |
 | Date          | 2026-12-07                                 |
 | Status        | Approved by client (2026-12-07)            |
 | Related docs  | requirements.md (FR-40, FR-41, A-04, A-08 – A-12) |
@@ -188,4 +188,4 @@ Both are calculated from audit-trail timestamps, so no extra columns are needed:
 - An *Info Requested* period starts at a T3 entry (→ InfoRequested) and ends at the next T4 entry (InfoRequested → Submitted).
 - **Worked example:** submitted 1 Dec 09:00, info requested 2 Dec 09:00, resubmitted 5 Dec 09:00, approved 6 Dec 09:00. Total time = 5 days. Info Requested = 3 days. Bank processing time = **2 days**.
 
-> Implementation note: finding the matching start and end of each Info Requested period is harder to express in a single SQL aggregate than a plain difference between two timestamps. The approach (an EF Core query plus a small amount of in-memory pairing, or a pre-computed column) will be decided and explained in the dashboard step.
+> **Implementation (decided in the dashboard step):** both durations are recorded **once, when the application is decided** (T6/T7), in three columns: `DecidedAtUtc`, `TotalProcessingDays` and `BankProcessingDays`. The domain calculates them from the application's own audit trail at that moment; after a final decision nothing can change, so the stored values can never drift from the audit trail. The dashboard is then two plain SQL aggregates (`COUNT … GROUP BY Status` and `AVG(...)`), as FR-72 asks, and works identically on SQL Server and on the SQLite database used by the automated tests (date arithmetic in SQL differs between the two). Applications decided before this change were filled in by a data migration that uses the identity *time in Info Requested = Σ(end of each period) − Σ(start of each period)*, which avoids pairing rows in SQL.

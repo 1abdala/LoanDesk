@@ -34,6 +34,25 @@ public class EndpointSecurityTests(LoanDeskApiFactory factory) : IClassFixture<L
         Assert.Equal(ApprovedAnonymousEndpoints.Order(), anonymous);
     }
 
+    [Fact]
+    public void No_endpoint_can_change_the_audit_trail()
+    {
+        // FR-61 / US-12 #2: audit entries are only ever read. Any other method on a
+        // timeline or audit route makes this test fail.
+        factory.CreateClient();
+        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
+
+        var auditEndpoints = endpoints
+            .Where(e => e.RoutePattern.RawText is { } route
+                        && (route.Contains("timeline", StringComparison.OrdinalIgnoreCase)
+                            || route.Contains("audit", StringComparison.OrdinalIgnoreCase)))
+            .Select(Describe)
+            .Order()
+            .ToList();
+
+        Assert.Equal(["GET api/applications/{id:guid}/timeline", "GET api/my/applications/{id:guid}/timeline"], auditEndpoints);
+    }
+
     private static string Describe(RouteEndpoint endpoint)
     {
         var method = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods.FirstOrDefault() ?? "GET";

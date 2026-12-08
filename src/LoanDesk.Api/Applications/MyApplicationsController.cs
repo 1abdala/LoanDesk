@@ -1,6 +1,7 @@
 using LoanDesk.Api.Auth;
 using LoanDesk.Application.Documents;
 using LoanDesk.Application.LoanApplications;
+using LoanDesk.Application.Timeline;
 using LoanDesk.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +28,13 @@ public sealed class MyApplicationsController(ApplicantApplicationService service
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<LoanApplicationResponse> GetMyApplication(Guid id, CancellationToken ct) =>
         service.GetAsync(CurrentApplicant, id, ct);
+
+    /// <summary>US-05: the applicant's timeline, filtered as described in A-16, newest first.</summary>
+    [HttpGet("{id:guid}/timeline")]
+    [ProducesResponseType<IReadOnlyList<ApplicantTimelineEntry>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IReadOnlyList<ApplicantTimelineEntry>> GetTimeline(Guid id, CancellationToken ct) =>
+        service.GetTimelineAsync(CurrentApplicant, id, ct);
 
     /// <summary>US-02: create a draft. All fields optional.</summary>
     [HttpPost]

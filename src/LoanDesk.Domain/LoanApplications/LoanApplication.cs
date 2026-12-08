@@ -43,6 +43,18 @@ public sealed class LoanApplication
     /// </summary>
     public int Version { get; private set; }
 
+    /// <summary>Time of the final decision (T6/T7).</summary>
+    public DateTime? DecidedAtUtc { get; private set; }
+
+    /// <summary>
+    /// Dashboard metrics (FR-71, process-flow.md section 4), recorded once at the final decision.
+    /// Total = decision - first submission. Bank processing = total - time in Info Requested.
+    /// Stored as numbers so the dashboard can average them in SQL (FR-72).
+    /// </summary>
+    public double? TotalProcessingDays { get; private set; }
+
+    public double? BankProcessingDays { get; private set; }
+
     public IReadOnlyCollection<SupportingDocument> Documents => _documents.AsReadOnly();
     public IReadOnlyCollection<AuditEntry> AuditEntries => _auditEntries.AsReadOnly();
 
@@ -121,12 +133,18 @@ public sealed class LoanApplication
     // ----- Approver actions --------------------------------------------------
 
     /// <summary>T6.</summary>
-    public void Approve(Actor approver, string? reason, DateTime utcNow) =>
+    public void Approve(Actor approver, string? reason, DateTime utcNow)
+    {
         ApplyTransition(LoanAction.Approve, approver, reason, utcNow, guard: () => EnsureNotRecommender(approver, FinalDecisionMessage));
+        RecordProcessingTimes(utcNow);
+    }
 
     /// <summary>T7.</summary>
-    public void Reject(Actor approver, string? reason, DateTime utcNow) =>
+    public void Reject(Actor approver, string? reason, DateTime utcNow)
+    {
         ApplyTransition(LoanAction.Reject, approver, reason, utcNow, guard: () => EnsureNotRecommender(approver, FinalDecisionMessage));
+        RecordProcessingTimes(utcNow);
+    }
 
     /// <summary>
     /// T8. Clears the recommendation so the officer must recommend again. The recommender
@@ -172,6 +190,38 @@ public sealed class LoanApplication
         Touch(utcNow);
         _auditEntries.Add(new AuditEntry(
             action, fromStatus, Status, actor, trimmedComment, recommendation, utcNow));
+    }
+
+    private void RecordProcessingTimes(DateTime decidedAtUtc)
+    {
+        // SubmittedAtUtc is always set here: Approve and Reject are only reachable after T1.
+        var total = decidedAtUtc - SubmittedAtUtc!.Value;
+        DecidedAtUtc = decidedAtUtc;
+        TotalProcessingDays = total.TotalDays;
+        BankProcessingDays = (total - TimeInInfoRequested()).TotalDays;
+    }
+
+    /// <summary>
+    /// Sum of all periods spent in Info Requested: each starts at an entry that moves the
+    /// application into Info Requested (T3) and ends at the next entry (T4, resubmission).
+    /// </summary>
+    private TimeSpan TimeInInfoRequested()
+    {
+        var waiting = TimeSpan.Zero;
+        DateTime? since = null;
+        foreach (var entry in _auditEntries.OrderBy(e => e.OccurredAtUtc)) // loaded rows have no guaranteed order
+        {
+            if (since is { } start)
+            {
+                waiting += entry.OccurredAtUtc - start;
+                since = null;
+            }
+            if (entry.ToStatus == ApplicationStatus.InfoRequested)
+            {
+                since = entry.OccurredAtUtc;
+            }
+        }
+        return waiting;
     }
 
     private void Touch(DateTime utcNow)

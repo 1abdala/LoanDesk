@@ -1,5 +1,6 @@
 using LoanDesk.Api.Auth;
 using LoanDesk.Application.Review;
+using LoanDesk.Application.Timeline;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -37,6 +38,13 @@ public sealed class StaffApplicationsController(StaffApplicationService service)
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<StaffApplicationResponse> Get(Guid id, CancellationToken ct) =>
         service.GetAsync(CurrentStaff, id, ct);
+
+    /// <summary>US-12: full audit trail, newest first. There is deliberately no endpoint to change it (FR-61).</summary>
+    [HttpGet("{id:guid}/timeline")]
+    [ProducesResponseType<IReadOnlyList<StaffTimelineEntry>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IReadOnlyList<StaffTimelineEntry>> GetTimeline(Guid id, CancellationToken ct) =>
+        service.GetTimelineAsync(CurrentStaff, id, ct);
 
     /// <summary>FR-24: staff download of a supporting document.</summary>
     [HttpGet("{id:guid}/documents/{documentId:guid}")]

@@ -1,5 +1,6 @@
 using LoanDesk.Application.Common;
 using LoanDesk.Application.Documents;
+using LoanDesk.Application.Timeline;
 using LoanDesk.Domain.Common;
 using LoanDesk.Domain.LoanApplications;
 
@@ -31,6 +32,10 @@ public sealed class ApplicantApplicationService(
 
     public async Task<LoanApplicationResponse> GetAsync(Actor applicant, Guid id, CancellationToken ct) =>
         LoanApplicationResponse.From(await LoadOwnedAsync(applicant, id, ct));
+
+    /// <summary>US-05 #2, #4: the filtered timeline of A-16, newest first.</summary>
+    public async Task<IReadOnlyList<ApplicantTimelineEntry>> GetTimelineAsync(Actor applicant, Guid id, CancellationToken ct) =>
+        ApplicantView.Timeline(await LoadOwnedAsync(applicant, id, ct));
 
     public async Task<LoanApplicationResponse> UpdateDraftAsync(Actor applicant, Guid id, SaveDraftRequest request, CancellationToken ct)
     {

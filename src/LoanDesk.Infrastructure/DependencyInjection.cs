@@ -1,3 +1,5 @@
+using LoanDesk.Application.Common;
+using LoanDesk.Application.Dashboard;
 using LoanDesk.Application.Documents;
 using LoanDesk.Application.LoanApplications;
 using LoanDesk.Application.Review;
@@ -26,6 +28,8 @@ public static class DependencyInjection
 
         services.AddScoped<ILoanApplicationRepository, LoanApplicationRepository>();
         services.AddScoped<IReviewQueueQueries, ReviewQueueQueries>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
+        services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddSingleton<IDocumentStorage>(new LocalDiskDocumentStorage(documentStorageRoot));
         services.AddScoped<DemoUserSeeder>();
         services.AddScoped<DemoApplicationSeeder>();

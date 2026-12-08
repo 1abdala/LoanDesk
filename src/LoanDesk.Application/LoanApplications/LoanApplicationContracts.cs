@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LoanDesk.Application.Timeline;
 using LoanDesk.Domain.LoanApplications;
 
 namespace LoanDesk.Application.LoanApplications;
@@ -81,7 +82,8 @@ public sealed record LoanApplicationResponse(
     bool CanEdit,
     bool CanSubmit,
     DateTime CreatedAtUtc,
-    DateTime LastUpdatedAtUtc)
+    DateTime LastUpdatedAtUtc,
+    string? MessageFromBank)
 {
     public static LoanApplicationResponse From(LoanApplication a) => new(
         a.Id, a.Status,
@@ -93,7 +95,8 @@ public sealed record LoanApplicationResponse(
         CanEdit: LoanApplicationStateMachine.IsEditable(a.Status),
         CanSubmit: LoanApplicationStateMachine.CanApply(a.Status, LoanAction.Submit)
                    || LoanApplicationStateMachine.CanApply(a.Status, LoanAction.Resubmit),
-        a.CreatedAtUtc, a.LastUpdatedAtUtc);
+        a.CreatedAtUtc, a.LastUpdatedAtUtc,
+        ApplicantView.MessageFromBank(a));
 }
 
 /// <summary>One row in "My applications" (US-05 #1).</summary>

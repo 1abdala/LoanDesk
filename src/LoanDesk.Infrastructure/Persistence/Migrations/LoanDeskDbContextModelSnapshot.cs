@@ -83,7 +83,13 @@ namespace LoanDesk.Infrastructure.Persistence.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<double?>("BankProcessingDays")
+                        .HasColumnType("float");
+
                     b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("LastUpdatedAtUtc")
@@ -104,6 +110,9 @@ namespace LoanDesk.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("SubmittedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<double?>("TotalProcessingDays")
+                        .HasColumnType("float");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()

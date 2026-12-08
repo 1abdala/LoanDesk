@@ -1,6 +1,7 @@
 using LoanDesk.Application.Common;
 using LoanDesk.Application.Documents;
 using LoanDesk.Application.LoanApplications;
+using LoanDesk.Application.Timeline;
 using LoanDesk.Domain.Common;
 using LoanDesk.Domain.LoanApplications;
 
@@ -11,6 +12,7 @@ public sealed class StaffApplicationService(
     ILoanApplicationRepository repository,
     IReviewQueueQueries queries,
     IDocumentStorage storage,
+    IUserDirectory users,
     TimeProvider timeProvider)
 {
     private static readonly LoanAction[] OfficerActions = [LoanAction.StartReview, LoanAction.RequestInfo, LoanAction.Recommend];
@@ -29,6 +31,21 @@ public sealed class StaffApplicationService(
 
     public async Task<StaffApplicationResponse> GetAsync(StaffUser staff, Guid id, CancellationToken ct) =>
         ToResponse(await LoadVisibleAsync(staff, id, ct), staff);
+
+    /// <summary>US-12: the full audit trail, newest first, with who did each step.</summary>
+    public async Task<IReadOnlyList<StaffTimelineEntry>> GetTimelineAsync(StaffUser staff, Guid id, CancellationToken ct)
+    {
+        var application = await LoadVisibleAsync(staff, id, ct);
+        var entries = application.AuditEntries.OrderByDescending(e => e.OccurredAtUtc).ToList();
+        var emails = await users.GetEmailsAsync(entries.Select(e => e.UserId).Distinct().ToList(), ct);
+
+        return entries
+            .Select(e => new StaffTimelineEntry(
+                e.Id, e.Action, e.FromStatus, e.ToStatus,
+                e.UserId, emails.GetValueOrDefault(e.UserId), e.UserRole,
+                e.Recommendation, e.Comment, e.OccurredAtUtc))
+            .ToList();
+    }
 
     public async Task<DocumentDownload> DownloadDocumentAsync(StaffUser staff, Guid id, Guid documentId, CancellationToken ct)
     {
