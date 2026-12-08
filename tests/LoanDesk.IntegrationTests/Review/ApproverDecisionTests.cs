@@ -170,7 +170,23 @@ public class ApproverDecisionTests(LoanDeskApiFactory factory) : IClassFixture<L
     }
 
     [Fact]
-    public async Task Recommender_is_not_offered_the_decision_buttons_but_another_approver_is()
+    public async Task Recommender_cannot_return_their_own_recommendation()
+    {
+        var both = await factory.CreateClientAsAsync(UserRole.LoanOfficer, UserRole.Approver);
+        var id = await factory.PendingApprovalAsync(officer: both);
+        var entriesBefore = (await AuditAsync(id)).Count;
+
+        var response = await both.PostAsJsonAsync($"{BaseUrl}/{id}/return-for-review", new { comment = "Second thoughts." });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("The user who recommended an application cannot return it for review.", problem!.Title);
+        Assert.Equal(ApplicationStatus.PendingApproval, (await ReadAsync(await both.GetAsync($"{BaseUrl}/{id}"))).Status);
+        Assert.Equal(entriesBefore, (await AuditAsync(id)).Count);
+    }
+
+    [Fact]
+    public async Task Recommender_is_not_offered_any_approver_action_but_another_approver_is()
     {
         var both = await factory.CreateClientAsAsync(UserRole.LoanOfficer, UserRole.Approver);
         var id = await factory.PendingApprovalAsync(officer: both);
@@ -179,7 +195,7 @@ public class ApproverDecisionTests(LoanDeskApiFactory factory) : IClassFixture<L
         var asRecommender = await ReadAsync(await both.GetAsync($"{BaseUrl}/{id}"));
         var asOther = await ReadAsync(await otherApprover.GetAsync($"{BaseUrl}/{id}"));
 
-        Assert.Equal([LoanAction.ReturnForReview], asRecommender.AvailableActions);
+        Assert.Empty(asRecommender.AvailableActions);
         Assert.Equal([LoanAction.Approve, LoanAction.Reject, LoanAction.ReturnForReview], asOther.AvailableActions);
         var approved = await ReadAsync(await otherApprover.PostAsJsonAsync($"{BaseUrl}/{id}/approve", new { reason = "Second pair of eyes." }));
         Assert.Equal(ApplicationStatus.Approved, approved.Status);
@@ -188,7 +204,7 @@ public class ApproverDecisionTests(LoanDeskApiFactory factory) : IClassFixture<L
     [Fact]
     public async Task Four_eyes_applies_to_the_latest_recommendation()
     {
-        // A recommends, the approver returns it, B recommends again: A may now decide, B may not.
+        // A recommends, the approver returns it, B recommends again: A may now decide or return, B may not.
         var userA = await factory.CreateUserAsync(UserRole.LoanOfficer, UserRole.Approver);
         var userB = await factory.CreateUserAsync(UserRole.LoanOfficer, UserRole.Approver);
         var a = await factory.CreateClientAsAsync(userA);
@@ -199,9 +215,11 @@ public class ApproverDecisionTests(LoanDeskApiFactory factory) : IClassFixture<L
         await b.PostAsJsonAsync($"{BaseUrl}/{id}/recommend", new { recommendation = "Approve", comment = "Quotation verified." });
 
         var byB = await b.PostAsJsonAsync($"{BaseUrl}/{id}/approve", new { reason = "Test" });
+        var returnByB = await b.PostAsJsonAsync($"{BaseUrl}/{id}/return-for-review", new { comment = "Test" });
         var byA = await a.PostAsJsonAsync($"{BaseUrl}/{id}/approve", new { reason = "Reviewed B's recommendation." });
 
         Assert.Equal(HttpStatusCode.Conflict, byB.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, returnByB.StatusCode);
         Assert.Equal(ApplicationStatus.Approved, (await ReadAsync(byA)).Status);
     }
 

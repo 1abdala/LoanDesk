@@ -3,7 +3,7 @@
 | Item          | Value                                  |
 |---------------|----------------------------------------|
 | Document      | Requirements Specification             |
-| Version       | 1.3 (adds KL-04, KL-05)                |
+| Version       | 1.4 (A-04 extended to return for review) |
 | Date          | 2026-12-07                             |
 | Status        | Approved by client (2026-12-07)        |
 | Related docs  | process-flow.md, user-stories.md, uat-test-cases.md |
@@ -64,7 +64,7 @@ A small commercial bank in Malaysia handles SME (small and medium enterprise) lo
 | A-01 | Loan amounts are in **Malaysian Ringgit (MYR)**. The allowed requested amount is **RM 20,000 – RM 1,000,000**. | Client (confirmed 2026-12-07) |
 | A-02 | The company must have been trading for at least **2 years**. | Client |
 | A-03 | Tenure must be between **6 and 60 months** (inclusive). | Client |
-| A-04 | **Four-eyes principle:** the user who recommends an application cannot also make the final decision on it, even if they hold both roles. | Client |
+| A-04 | **Four-eyes principle:** the user who made the latest recommendation on an application cannot take any approver action on it (approve, reject or return for review), even if they hold both roles. | Client |
 | A-05 | Supporting documents: **PDF only, max 5 MB per file, max 5 files per application**. | Client |
 | A-06 | Eligibility thresholds (A-01 to A-03) must be configurable without code changes. | BA proposal |
 | A-07 | Each company is identified by its SSM registration number (Companies Commission of Malaysia). One applicant user represents one company. | BA proposal |
@@ -117,7 +117,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 |-------|-------------|----------|
 | FR-30 | Approvers see a queue of applications in Pending Approval only (not the officer review queue). For any application in that queue they can open the full details, documents and audit timeline read-only. | M |
 | FR-31 | Approvers can approve or reject with a mandatory reason. | M |
-| FR-32 | The system blocks a decision by the same user who made the recommendation (A-04). | M |
+| FR-32 | The system blocks any approver action (approve, reject, return for review) by the same user who made the latest recommendation (A-04). | M |
 | FR-33 | Approvers can return an application to the officer for further review (Pending Approval → Under Review) with a comment. | S |
 
 ### 5.5 Workflow rules

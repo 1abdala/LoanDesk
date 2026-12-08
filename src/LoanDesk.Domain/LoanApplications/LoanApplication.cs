@@ -122,16 +122,20 @@ public sealed class LoanApplication
 
     /// <summary>T6.</summary>
     public void Approve(Actor approver, string? reason, DateTime utcNow) =>
-        ApplyTransition(LoanAction.Approve, approver, reason, utcNow, guard: () => EnsureFourEyes(approver));
+        ApplyTransition(LoanAction.Approve, approver, reason, utcNow, guard: () => EnsureNotRecommender(approver, FinalDecisionMessage));
 
     /// <summary>T7.</summary>
     public void Reject(Actor approver, string? reason, DateTime utcNow) =>
-        ApplyTransition(LoanAction.Reject, approver, reason, utcNow, guard: () => EnsureFourEyes(approver));
+        ApplyTransition(LoanAction.Reject, approver, reason, utcNow, guard: () => EnsureNotRecommender(approver, FinalDecisionMessage));
 
-    /// <summary>T8. Clears the recommendation so the officer must recommend again.</summary>
+    /// <summary>
+    /// T8. Clears the recommendation so the officer must recommend again. The recommender
+    /// cannot return their own recommendation either (A-04): no approver action is theirs to take.
+    /// </summary>
     public void ReturnForReview(Actor approver, string? comment, DateTime utcNow)
     {
-        ApplyTransition(LoanAction.ReturnForReview, approver, comment, utcNow);
+        ApplyTransition(LoanAction.ReturnForReview, approver, comment, utcNow,
+            guard: () => EnsureNotRecommender(approver, "The user who recommended an application cannot return it for review."));
         Recommendation = null;
         RecommendedByUserId = null;
     }
@@ -205,13 +209,15 @@ public sealed class LoanApplication
         }
     }
 
-    /// <summary>A-04: the user who recommended cannot make the final decision.</summary>
-    private void EnsureFourEyes(Actor approver)
+    private const string FinalDecisionMessage =
+        "The user who recommended an application cannot make the final decision.";
+
+    /// <summary>A-04 (four-eyes): the latest recommender cannot take any approver action on the application.</summary>
+    private void EnsureNotRecommender(Actor approver, string message)
     {
         if (approver.UserId == RecommendedByUserId)
         {
-            throw new DomainConflictException(
-                "The user who recommended an application cannot make the final decision.");
+            throw new DomainConflictException(message);
         }
     }
 }

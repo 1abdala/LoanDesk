@@ -100,13 +100,12 @@ public sealed class StaffApplicationService(
 
     private static StaffApplicationResponse ToResponse(LoanApplication a, StaffUser staff)
     {
-        // Buttons the UI should show: allowed by the state machine AND by this user's roles,
-        // without the final decisions if this user made the recommendation (A-04, four-eyes).
-        var isRecommender = a.RecommendedByUserId == staff.UserId;
+        // Buttons the UI should show: allowed by the state machine AND by this user's roles.
+        // The recommender gets no approver actions on their own recommendation (A-04, four-eyes).
+        var canActAsApprover = staff.IsApprover && a.RecommendedByUserId != staff.UserId;
         var available = LoanApplicationStateMachine.AllowedActions(a.Status)
             .Where(action => (staff.IsLoanOfficer && OfficerActions.Contains(action))
-                          || (staff.IsApprover && ApproverActions.Contains(action)))
-            .Where(action => !(isRecommender && action is LoanAction.Approve or LoanAction.Reject))
+                          || (canActAsApprover && ApproverActions.Contains(action)))
             .ToList();
 
         return new StaffApplicationResponse(

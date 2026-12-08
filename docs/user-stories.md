@@ -3,7 +3,7 @@
 | Item          | Value                                         |
 |---------------|-----------------------------------------------|
 | Document      | User Stories with Acceptance Criteria         |
-| Version       | 1.1 (US-05 updated for A-16)                  |
+| Version       | 1.2 (US-11 #4 added for A-04)                 |
 | Date          | 2026-12-07                                    |
 | Status        | Approved by client (2026-12-07)               |
 | Related docs  | requirements.md, process-flow.md (T1–T8), uat-test-cases.md |
@@ -156,13 +156,14 @@ Fictional demo users used in the examples:
 
 ### US-11 Return an application for further review
 **As an** Approver, **I want** to send an application back to the Loan Officer with a comment, **so that** questions about the assessment are resolved before I decide.
-**Priority:** Should · **Traces to:** FR-33, T8
+**Priority:** Should · **Traces to:** FR-33, FR-32, A-04, T8
 
 | # | Acceptance criteria |
 |---|---------------------|
 | 1 | **Given** a **Pending Approval** application, **when** I click Return for review with the comment "Please verify collateral valuation", **then** the status becomes **Under Review** and it reappears in the officer queue. |
 | 2 | **Given** I leave the comment empty, **then** the action is refused (400). |
 | 3 | **Given** the officer recommends again after the return, **when** I make the final decision, **then** the four-eyes check is against the **latest** recommender. |
+| 4 | **Given** `officerapprover` recommended this application, **when** `officerapprover` tries to return it for review, **then** the action is refused (409) with "The user who recommended an application cannot return it for review", and the Return for review button is not shown to them. |
 
 ---
 

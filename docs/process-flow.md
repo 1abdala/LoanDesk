@@ -3,7 +3,7 @@
 | Item          | Value                                      |
 |---------------|--------------------------------------------|
 | Document      | Process Flow (As-Is and To-Be)             |
-| Version       | 1.0                                        |
+| Version       | 1.1 (T8 guarded by A-04)                   |
 | Date          | 2026-12-07                                 |
 | Status        | Approved by client (2026-12-07)            |
 | Related docs  | requirements.md (FR-40, FR-41, A-04, A-08 – A-12) |
@@ -42,7 +42,7 @@ flowchart TD
 |----|------------|---------------------------------|
 | P1 | No single source of truth | One database, and every application has a status visible to the applicant and staff |
 | P2 | Slow request-for-information loop | The *Info Requested* status, with the officer's comment shown on the application page |
-| P3 | No separation of duties | A separate *Pending Approval* step, and the system blocks the recommender from deciding (A-04) |
+| P3 | No separation of duties | A separate *Pending Approval* step, and the system blocks the recommender from any approver action (A-04) |
 | P4 | No audit trail | Every transition writes an append-only audit entry (FR-60) |
 | P5 | No management information | Dashboard showing counts by status and average processing time (FR-70, FR-71) |
 
@@ -108,7 +108,7 @@ stateDiagram-v2
     UnderReview --> InfoRequested : Officer requests info [comment]
     InfoRequested --> Submitted : Applicant resubmits [checks pass]
     UnderReview --> PendingApproval : Officer recommends [comment]
-    PendingApproval --> UnderReview : Approver returns [comment]
+    PendingApproval --> UnderReview : Approver returns [comment, not recommender]
     PendingApproval --> Approved : Approver approves [reason, not recommender]
     PendingApproval --> Rejected : Approver rejects [reason, not recommender]
     Approved --> [*]
@@ -140,7 +140,7 @@ This table is the single source of truth for the state machine. **Any combinatio
 | T5 | UnderReview     | Recommend         | PendingApproval | Loan Officer                | Recommendation = Approve or Reject | **Required** |
 | T6 | PendingApproval | Approve           | Approved        | Approver                    | User ≠ user who made the latest recommendation (A-04) | **Required** |
 | T7 | PendingApproval | Reject            | Rejected        | Approver                    | User ≠ user who made the latest recommendation (A-04) | **Required** |
-| T8 | PendingApproval | ReturnForReview   | UnderReview     | Approver                    | – | **Required** |
+| T8 | PendingApproval | ReturnForReview   | UnderReview     | Approver                    | User ≠ user who made the latest recommendation (A-04) | **Required** |
 
 ### 3.3 Errors and HTTP responses
 
@@ -152,7 +152,7 @@ Different failures return different status codes. The client can tell exactly wh
 | Wrong role for the action | An Applicant calls Approve | **403 Forbidden** |
 | Not the owner | Applicant A tries to view Applicant B's application | **404 Not Found** (hides that the application exists – A-15) |
 | Invalid transition | Approve while the status is Draft | **409 Conflict** |
-| Four-eyes violation | The recommender tries to approve | **409 Conflict** |
+| Four-eyes violation | The recommender tries to approve, reject or return their own recommendation | **409 Conflict** |
 | Validation or eligibility failure | Missing comment; amount RM 5,000 | **400 Bad Request** with ProblemDetails listing each error |
 
 ### 3.4 What each transition records (audit, FR-60)

@@ -258,6 +258,22 @@ public class LoanApplicationTests
     }
 
     [Fact]
+    public void Recommender_cannot_return_their_own_recommendation()
+    {
+        var application = InStatus(ApplicationStatus.UnderReview);
+        application.Recommend(OfficerApprover, Recommendation.Approve, "Quotation verified.", Now);
+        var entriesBefore = application.AuditEntries.Count;
+
+        var error = Assert.Throws<DomainConflictException>(
+            () => application.ReturnForReview(OfficerApprover, "Second thoughts.", Now));
+
+        Assert.Equal("The user who recommended an application cannot return it for review.", error.Message);
+        Assert.Equal(ApplicationStatus.PendingApproval, application.Status);
+        Assert.Equal(OfficerApprover.UserId, application.RecommendedByUserId); // recommendation kept
+        Assert.Equal(entriesBefore, application.AuditEntries.Count);
+    }
+
+    [Fact]
     public void Four_eyes_check_uses_the_latest_recommender_after_a_return()
     {
         // officer1 recommends, approver returns it, officerapprover recommends again.
