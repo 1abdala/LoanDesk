@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Role } from './api/types'
-import { jsonResponse, mockFetch, renderApp, storeSession } from './test/helpers'
+import { fakeApi, jsonResponse, mockFetch, renderApp, storeSession } from './test/helpers'
 
 describe('route protection', () => {
   it('sends anonymous visitors to the login page', () => {
@@ -90,10 +90,15 @@ describe('login', () => {
   })
 
   it('returns to the page that was asked for before logging in', async () => {
-    mockFetch(() => jsonResponse(200, {
-      accessToken: 'token', expiresAtUtc: new Date(Date.now() + 3_600_000).toISOString(),
-      userId: 'u1', email: 'approver1@loandesk.demo', roles: ['Approver'],
-    }))
+    fakeApi({
+      'POST /api/auth/login': () => jsonResponse(200, {
+        accessToken: 'token', expiresAtUtc: new Date(Date.now() + 3_600_000).toISOString(),
+        userId: 'u1', email: 'approver1@loandesk.demo', roles: ['Approver'],
+      }),
+      'GET /api/dashboard': () => jsonResponse(200, {
+        countsByStatus: [], totalExcludingDrafts: 0, decidedCount: 0, averageTotalDays: null, averageBankProcessingDays: null,
+      }),
+    })
     renderApp('/dashboard')
 
     await userEvent.type(screen.getByLabelText('Email'), 'approver1@loandesk.demo')

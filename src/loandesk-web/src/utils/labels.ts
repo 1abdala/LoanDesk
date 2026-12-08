@@ -22,3 +22,18 @@ export const APPLICANT_ACTION_LABELS: Record<LoanAction, string> = {
   Approve: 'Application approved',
   Reject: 'Application not approved',
 }
+
+/** The audit trail as staff read it (US-12). Recommendations name their direction. */
+export function staffActionLabel(action: LoanAction, recommendation: 'Approve' | 'Reject' | null): string {
+  switch (action) {
+    case 'Create': return 'Application created'
+    case 'Submit': return 'Submitted by applicant'
+    case 'Resubmit': return 'Resubmitted by applicant'
+    case 'StartReview': return 'Review started'
+    case 'RequestInfo': return 'Information requested'
+    case 'Recommend': return recommendation === 'Reject' ? 'Recommended: reject' : 'Recommended: approve'
+    case 'ReturnForReview': return 'Returned for review'
+    case 'Approve': return 'Approved'
+    case 'Reject': return 'Rejected'
+  }
+}

@@ -71,3 +71,65 @@ export interface ApplicantTimelineEntry {
   message: string | null
   occurredAtUtc: string
 }
+
+export type Recommendation = 'Approve' | 'Reject'
+
+export interface PagedResult<T> {
+  items: T[]
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export interface QueueItem {
+  id: string
+  companyName: string | null
+  requestedAmount: number | null
+  tenureMonths: number | null
+  status: ApplicationStatus
+  recommendation: Recommendation | null
+  submittedAtUtc: string | null
+  lastUpdatedAtUtc: string
+}
+
+export interface StaffApplication extends LoanDetails {
+  id: string
+  status: ApplicationStatus
+  applicantId: string
+  documents: DocumentInfo[]
+  recommendation: Recommendation | null
+  recommendedByUserId: string | null
+  /** What this user may do now: allowed by the state machine, the user's roles and four-eyes. */
+  availableActions: LoanAction[]
+  submittedAtUtc: string | null
+  lastUpdatedAtUtc: string
+  version: number
+}
+
+export interface StaffTimelineEntry {
+  id: string
+  action: LoanAction
+  fromStatus: ApplicationStatus | null
+  toStatus: ApplicationStatus
+  userId: string
+  userEmail: string | null
+  userRole: Role
+  recommendation: Recommendation | null
+  comment: string | null
+  occurredAtUtc: string
+}
+
+export interface Dashboard {
+  countsByStatus: { status: ApplicationStatus; count: number }[]
+  totalExcludingDrafts: number
+  decidedCount: number
+  averageTotalDays: number | null
+  averageBankProcessingDays: number | null
+}
+
+export interface UserSummary {
+  userId: string
+  email: string
+  roles: Role[]
+}
