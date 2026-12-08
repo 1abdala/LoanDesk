@@ -8,6 +8,9 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ApplicationPage } from './pages/applicant/ApplicationPage'
+import { MyApplicationsPage } from './pages/applicant/MyApplicationsPage'
+import { NewApplicationPage } from './pages/applicant/NewApplicationPage'
 
 function HomeRedirect() {
   const { session } = useAuth()
@@ -24,8 +27,9 @@ export function App() {
         <Route path="register" element={<RegisterPage />} />
         <Route path="access-denied" element={<RequireAuth><AccessDeniedPage /></RequireAuth>} />
 
-        <Route path="my/applications" element={<RequireAuth roles={PAGE_ROLES.applicant}><PlaceholderPage title="My applications" /></RequireAuth>} />
-        <Route path="my/applications/:id" element={<RequireAuth roles={PAGE_ROLES.applicant}><PlaceholderPage title="Application" /></RequireAuth>} />
+        <Route path="my/applications" element={<RequireAuth roles={PAGE_ROLES.applicant}><MyApplicationsPage /></RequireAuth>} />
+        <Route path="my/applications/new" element={<RequireAuth roles={PAGE_ROLES.applicant}><NewApplicationPage /></RequireAuth>} />
+        <Route path="my/applications/:id" element={<RequireAuth roles={PAGE_ROLES.applicant}><ApplicationPage /></RequireAuth>} />
 
         <Route path="review-queue" element={<RequireAuth roles={PAGE_ROLES.reviewQueue}><PlaceholderPage title="Review queue" /></RequireAuth>} />
         <Route path="approval-queue" element={<RequireAuth roles={PAGE_ROLES.approvalQueue}><PlaceholderPage title="Approval queue" /></RequireAuth>} />

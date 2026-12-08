@@ -34,3 +34,9 @@ export function formatRinggit(amount: number | null | undefined): string {
 export function formatDays(days: number | null | undefined): string {
   return days == null ? '–' : `${days.toFixed(1)} days`
 }
+
+/** 1048576 -> "1.0 MB", 204800 -> "200 KB". */
+export function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+}

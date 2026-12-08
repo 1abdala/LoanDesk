@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { jsonResponse, mockFetch } from '../test/helpers'
-import { ApiError, apiRequest, setAccessToken, setUnauthorizedHandler } from './client'
+import { ApiError, apiRequest, fileNameFrom, setAccessToken, setUnauthorizedHandler } from './client'
 
 afterEach(() => {
   setAccessToken(null)
@@ -58,5 +58,22 @@ describe('apiRequest', () => {
 
     await expect(apiRequest('/api/auth/login', { method: 'POST', body: {} })).rejects.toThrow('Invalid email or password.')
     expect(unauthorized).not.toHaveBeenCalled()
+  })
+})
+
+describe('fileNameFrom', () => {
+  it('reads the header the API sends for downloads', () => {
+    // Copied from a real response of GET /api/my/applications/{id}/documents/{documentId}.
+    expect(fileNameFrom("attachment; filename=financial-statement.pdf; filename*=UTF-8''financial-statement.pdf"))
+      .toBe('financial-statement.pdf')
+  })
+
+  it('prefers the UTF-8 name for names with special characters', () => {
+    expect(fileNameFrom("attachment; filename=\"Penyata _ 2025.pdf\"; filename*=UTF-8''Penyata%20%E2%80%93%202025.pdf"))
+      .toBe('Penyata – 2025.pdf')
+  })
+
+  it('falls back to a safe default', () => {
+    expect(fileNameFrom(null)).toBe('document.pdf')
   })
 })

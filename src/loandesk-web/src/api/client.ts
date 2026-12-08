@@ -18,7 +18,9 @@ export class ApiError extends Error {
 
   /** Messages for one field, matching the API's field name case-insensitively. */
   errorsFor(field: string): string[] {
-    const key = Object.keys(this.fieldErrors).find((k) => k.toLowerCase() === field.toLowerCase())
+    // Validation keys are "RequestedAmount"; JSON format errors are "$.requestedAmount".
+    const normalise = (name: string) => name.replace(/^\$\./, '').toLowerCase()
+    const key = Object.keys(this.fieldErrors).find((k) => normalise(k) === normalise(field))
     return key ? this.fieldErrors[key] : []
   }
 
@@ -49,14 +51,31 @@ interface RequestOptions {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options)
+  if (response.status === 204 || response.headers.get('Content-Length') === '0') {
+    return undefined as T
+  }
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
+}
+
+/** A file download: the API needs the token, so a plain link cannot be used. */
+export async function apiDownload(path: string): Promise<{ blob: Blob; fileName: string }> {
+  const response = await send(path, {})
+  return { blob: await response.blob(), fileName: fileNameFrom(response.headers.get('Content-Disposition')) }
+}
+
+async function send(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = options.body instanceof FormData
+  // For FormData the browser sets multipart/form-data with the boundary itself.
+  if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
 
   const response = await fetch(`${baseUrl}${path}`, {
     method: options.method ?? 'GET',
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     signal: options.signal,
   })
 
@@ -64,16 +83,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     // The token expired or was rejected: end the session instead of showing a broken page.
     onUnauthorized()
   }
-
   if (!response.ok) {
     throw await toApiError(response)
   }
+  return response
+}
 
-  if (response.status === 204 || response.headers.get('Content-Length') === '0') {
-    return undefined as T
-  }
-  const text = await response.text()
-  return (text ? JSON.parse(text) : undefined) as T
+/** Reads the file name from Content-Disposition, preferring the UTF-8 form (filename*=). */
+export function fileNameFrom(header: string | null): string {
+  if (!header) return 'document.pdf'
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (utf8) return decodeURIComponent(utf8[1])
+  const plain = /filename="?([^";]+)"?/i.exec(header)
+  return plain ? plain[1] : 'document.pdf'
 }
 
 async function toApiError(response: Response): Promise<ApiError> {

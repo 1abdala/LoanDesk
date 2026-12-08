@@ -42,3 +42,18 @@ export function mockFetch(handler: (url: string, init?: RequestInit) => Response
   vi.stubGlobal('fetch', fn)
   return fn
 }
+
+type Route = (init?: RequestInit) => Response
+
+/**
+ * A fake API: answers by "METHOD /path". A call nobody expected fails the test loudly
+ * instead of hanging, so missing setup is easy to spot.
+ */
+export function fakeApi(routes: Record<string, Route>) {
+  return mockFetch((url, init) => {
+    const key = `${init?.method ?? 'GET'} ${url}`
+    const route = routes[key]
+    if (!route) throw new Error(`Unexpected API call: ${key}`)
+    return route(init)
+  })
+}
