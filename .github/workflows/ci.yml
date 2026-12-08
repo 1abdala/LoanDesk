@@ -1,5 +1,6 @@
 # Continuous integration: every push to main and every pull request must build, pass all
 # tests, and produce a database migration script that really runs on SQL Server.
+# Continuous deployment: a push to main that passes all three is deployed to Azure.
 name: CI
 
 on:
@@ -12,10 +13,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch cancels the older, now pointless, run.
+# A newer push to a branch cancels the older, now pointless, run. On main runs queue
+# instead, so a deployment is never cut off halfway through.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   DOTNET_NOLOGO: true
@@ -40,6 +42,15 @@ jobs:
 
       # Unit tests, and integration tests through the real API (WebApplicationFactory, SQLite in memory).
       - run: dotnet test LoanDesk.slnx --configuration Release --no-build --logger trx --results-directory TestResults
+
+      # The exact build that passed the tests is what gets deployed.
+      - run: dotnet publish src/LoanDesk.Api --configuration Release --no-build --output publish
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: api
+          path: publish
+          retention-days: 7
 
       - name: Keep the test results when tests fail
         if: failure()
@@ -148,3 +159,132 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build # type check (tsc -b) and production build
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: web
+          path: src/loandesk-web/dist
+          retention-days: 7
+
+  deploy:
+    name: Deploy to Azure
+    # Only a push to main, and only after every check above has passed.
+    needs: [backend, migrations, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # OIDC: GitHub issues a short-lived token that Azure trusts for this repository's main
+    # branch only (federated credential). No password or publish profile is stored anywhere.
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: deploy-azure
+      cancel-in-progress: false
+    # Names and ids, not secrets: repository variables set once with "gh variable set".
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      WEBAPP: ${{ vars.AZURE_WEBAPP_NAME }}
+      SQL_SERVER: ${{ vars.AZURE_SQL_SERVER }}
+      FIREWALL_RULE: github-run-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: api
+          path: site
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: web
+          path: site/wwwroot # the API serves the React build from wwwroot (one origin)
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: migration-script
+          path: artifacts
+
+      - name: Sign in to Azure (OIDC, user-assigned managed identity)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # The SQL login is read from the web app at run time (the identity may read that app's
+      # settings) and masked at once, so the password is never stored in GitHub.
+      - name: Read the database login from the web app
+        run: |
+          connection=$(az webapp config connection-string list -g "$RESOURCE_GROUP" -n "$WEBAPP" \
+            --query "[?name=='LoanDesk'].value | [0]" -o tsv)
+          test -n "$connection"
+          export CONNECTION="$connection"
+          # The mask command must go to the log (stdout) BEFORE the value is used anywhere;
+          # the values themselves go only into the job's environment file.
+          python3 - <<'PY'
+          import os
+          parts = dict(p.split("=", 1) for p in os.environ["CONNECTION"].split(";") if "=" in p)
+          print(f"::add-mask::{parts['Password']}", flush=True)
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write(f"SQLCMDPASSWORD={parts['Password']}\n")
+              env.write(f"SQL_USER={parts['User ID']}\n")
+              env.write(f"SQL_DATABASE={parts['Initial Catalog']}\n")
+          PY
+
+      - name: Make sure sqlcmd is available
+        run: |
+          if ! command -v sqlcmd > /dev/null && [ ! -x /opt/mssql-tools18/bin/sqlcmd ]; then
+            sudo ACCEPT_EULA=Y apt-get install -y mssql-tools18 unixodbc-dev
+          fi
+          if [ -x /opt/mssql-tools18/bin/sqlcmd ]; then echo "/opt/mssql-tools18/bin" >> "$GITHUB_PATH"; fi
+
+      # Only this runner's address, only for this run. Leftovers of a crashed run are removed first.
+      - name: Allow this runner through the SQL firewall
+        run: |
+          for rule in $(az sql server firewall-rule list -g "$RESOURCE_GROUP" -s "$SQL_SERVER" \
+                          --query "[?starts_with(name, 'github-run-')].name" -o tsv); do
+            az sql server firewall-rule delete -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$rule"
+          done
+          ip=$(curl -fsS https://api.ipify.org)
+          az sql server firewall-rule create -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$FIREWALL_RULE" \
+            --start-ip-address "$ip" --end-ip-address "$ip" -o none
+
+      # Same script and options as the CI check (BUG-004): -b stop on the first error,
+      # -I QUOTED_IDENTIFIER ON. A paused free-offer database resumes on the first login,
+      # which can take about a minute, hence the login timeout and retries.
+      - name: Apply database migrations (idempotent script)
+        run: |
+          sql() { sqlcmd -S "tcp:$SQL_SERVER.database.windows.net,1433" -d "$SQL_DATABASE" -U "$SQL_USER" -b -I -l 120 "$@"; }
+          for attempt in 1 2 3 4 5; do
+            if sql -Q "SELECT 1" > /dev/null; then break; fi
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            echo "Database not available yet (resuming?), retrying in 20 s"; sleep 20
+          done
+          sql -i artifacts/migrate.sql > migration.log
+          echo "Migrations recorded:"; sql -h -1 -W -Q "SET NOCOUNT ON; SELECT MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId"
+
+      - name: Remove this runner from the SQL firewall
+        if: always()
+        run: |
+          az sql server firewall-rule delete -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$FIREWALL_RULE" 2> /dev/null || true
+
+      - name: Deploy the API and the React app
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: site
+
+      # One check per deployment (not a schedule): the page loads, Swagger is not reachable.
+      # The free F1 plan starts the app on the first request, so allow a slow first answer.
+      - name: Smoke test the live site
+        run: |
+          url="https://$WEBAPP.azurewebsites.net"
+          for attempt in $(seq 1 10); do
+            status=$(curl -s -o page.html -w "%{http_code}" --max-time 120 "$url/") || true
+            if [ "$status" = 200 ] && grep -q '<div id="root">' page.html; then break; fi
+            if [ "$attempt" = 10 ]; then echo "Site did not answer 200 (last: $status)"; exit 1; fi
+            echo "Got $status, retrying in 15 s"; sleep 15
+          done
+          test "$(curl -s -o /dev/null -w "%{http_code}" "$url/openapi/v1.json")" = 404
+          test "$(curl -s -o /dev/null -w "%{http_code}" "$url/swagger")" = 404
+          test "$(curl -s -o /dev/null -w "%{http_code}" "$url/api/applications/review-queue")" = 401
+          echo "Live: $url"
