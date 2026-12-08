@@ -62,6 +62,9 @@ public class WebAppHostingTests(WebAppFactory factory) : IClassFixture<WebAppFac
     [InlineData("/openapi/v1.json")]
     [InlineData("/swagger")]
     [InlineData("/swagger/index.html")]
+    [InlineData("/api/applications/report.json")]  // API prefix and file-like at once: still one 404, not ambiguous
+    [InlineData("/assets/old-build.js")]           // BUG-006: a missing file is 404, not 401
+    [InlineData("/favicon.ico")]
     public async Task Api_OpenApi_and_Swagger_paths_never_fall_back_to_the_React_app(string path)
     {
         var response = await factory.CreateClient().GetAsync(path);

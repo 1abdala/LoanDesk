@@ -58,6 +58,9 @@ app.UseHttpsRedirection();
 // public; the data comes from the API, which requires a token.
 app.UseDefaultFiles();
 app.UseStaticFiles();
+// Routing explicitly AFTER static files: otherwise routing runs first, picks the 404 fallback
+// for file paths, and the static file middleware skips requests that already have an endpoint.
+app.UseRouting();
 
 app.UseAuthentication();     // who are you? (reads the JWT)
 app.UseAuthorization();      // are you allowed? (policies, fallback policy)

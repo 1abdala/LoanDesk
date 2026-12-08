@@ -18,10 +18,11 @@ public class EndpointSecurityTests(LoanDeskApiFactory factory) : IClassFixture<L
         "POST api/auth/login",
         "POST api/auth/register",
         "GET /health",
-        // The React app's pages (index.html), and 404 for unknown /api, /openapi and /swagger paths.
+        // The React app's pages (index.html), and 404 for unknown /api, /openapi, /swagger and file paths.
         // Neither returns any data. (Fallbacks have no method metadata, so Describe shows GET.)
         $"GET {WebAppHosting.FallbackPattern}",
         $"GET {WebAppHosting.NotFoundPattern}",
+        $"GET {WebAppHosting.MissingFilePattern}",
     ];
 
     [Fact]

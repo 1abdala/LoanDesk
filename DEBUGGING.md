@@ -9,6 +9,7 @@ Real bugs found while building LoanDesk. Each entry records the symptom, how it 
 | BUG-003 | Data migration for processing times failed on SQL Server (error 8124) | Applying the migration locally | Fixed |
 | BUG-004 | The idempotent migration script (used for deployment) failed on SQL Server | Rehearsing the CI migration check | Fixed |
 | BUG-005 | The CI migration job failed on a fresh checkout (NETSDK1004) | First CI runs on GitHub | Fixed |
+| BUG-006 | A missing file under the site returned 401 instead of 404 | Local Production rehearsal | Fixed |
 
 ---
 
@@ -187,3 +188,34 @@ The migration job itself: it runs on every push and pull request from a fresh ch
 
 **Lesson**
 "Green" means every job, not the ones looked at. Rehearsals must start from the state that CI starts from, a fresh clone, not from a working copy that has history.
+
+---
+
+## BUG-006 – A missing file under the site returned 401 instead of 404
+
+**Found:** 2026-12-08, in a local rehearsal of the Azure setup. The API was published in Release, the React build was copied into `wwwroot` exactly as the deploy job does, and it ran as Production with `DemoData:Enabled` against a fresh database built with the deployment script. Each kind of path was then requested with `curl`.
+
+**Symptom**
+`GET /assets/does-not-exist.js` returned **401 Unauthorized** (problem details), not 404. A stale browser tab that requests an asset of an older build would get an "unauthorized" answer, which points anyone debugging in the wrong direction.
+
+**Investigation**
+- File-like paths are deliberately excluded from the React fallback (`{*path:nonfile:...}`), so a missing file matched **no endpoint**.
+- With no endpoint, the authorization middleware applies the application's fallback policy, "authenticated by default" (FR-04). The request had no token, so the answer was 401. The same mechanism had already been handled for `/api`, `/openapi` and `/swagger` with an anonymous 404 fallback.
+- The first fix, an anonymous `{*path:file}` fallback, made the integration test `Built_files_are_served_without_a_token` fail: **real** files now returned 404. In minimal hosting, routing runs at the start of the pipeline unless `UseRouting()` is called explicitly. Routing chose the new fallback for `/assets/app.js` before the static file middleware ran, and the static file middleware does not serve a request that already has an endpoint.
+
+**Root cause**
+Requests for non-existent files reached the authorization policy because no endpoint handled them. The second problem was the order of routing relative to static files, which is implicit in minimal hosting.
+
+**Fix**
+- A third anonymous fallback, `{*path:file}`, returns 404.
+- The three fallbacks cannot overlap, which matters because two matching fallbacks would make an ambiguous-match 500. The split is file versus non-file, using ASP.NET Core's own route constraints, and then the `/api|/openapi|/swagger` prefix.
+- `app.UseRouting()` is now called explicitly **after** `UseStaticFiles()`, with a comment explaining why.
+
+**Regression test**
+`WebAppHostingTests`:
+- `/assets/old-build.js`, `/favicon.ico` and `/api/applications/report.json` (API prefix and file-like at once) must return a 404 problem response.
+- `Built_files_are_served_without_a_token` must still serve a real file. Removing `UseRouting()` makes it fail.
+- `EndpointSecurityTests` lists the new anonymous endpoint explicitly.
+
+**Lesson**
+"Authenticated by default" is the right default, but every path that should not exist needs an explicit, honest answer. Middleware order is part of the behaviour: make it explicit and test it with real files.
