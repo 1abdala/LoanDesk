@@ -6,6 +6,7 @@ Real bugs found while building LoanDesk. Each entry records the symptom, how it 
 |----|-------|----------|--------|
 | BUG-001 | Supporting documents could exist without an application | EF Core migration review | Fixed |
 | BUG-002 | Deleting a document failed with 500 when the upload folder did not exist | Storage unit test | Fixed |
+| BUG-003 | Data migration for processing times failed on SQL Server (error 8124) | Applying the migration locally | Fixed |
 
 ---
 
@@ -70,3 +71,39 @@ The code relied on a wrong assumption about `File.Delete`'s behaviour, and nothi
 
 **Lesson**
 Write a test for every assumption in a comment, especially "this cannot fail". Edge cases at the file-system boundary (missing folders, permissions, existing files) are where code that looks correct fails in production.
+
+---
+
+## BUG-003 – Data migration for processing times failed on SQL Server (error 8124)
+
+**Found:** 2026-12-08, when running `dotnet ef database update` for the new `AddProcessingTimes` migration on the local SQL Server database, before the migration was committed.
+
+**Symptom**
+The migration adds three columns (`DecidedAtUtc`, `TotalProcessingDays`, `BankProcessingDays`) and then runs a hand-written `UPDATE` that fills them for applications decided earlier. The update failed:
+
+```
+Applying migration '20261208002538_AddProcessingTimes'.
+Error Number:8124,State:1,Class:16
+```
+
+SQL Server error 8124 is *"Multiple columns are specified in an aggregated expression containing an outer reference."* A follow-up query for the new columns then failed with `Invalid column name 'TotalProcessingDays'`, even though the `ALTER TABLE ... ADD` statements come before the failing `UPDATE` in the same migration.
+
+**Investigation**
+- The time spent in Info Requested was calculated inside an `OUTER APPLY` as
+  `SUM(± DATEDIFF_BIG(SECOND, la.SubmittedAtUtc, ae.OccurredAtUtc))`.
+  `la.SubmittedAtUtc` belongs to the outer query (the application) and `ae.OccurredAtUtc` to the inner query (its audit entries). SQL Server does not allow an aggregate inside a subquery to mix an outer column with inner columns, so the statement was rejected.
+- The missing columns showed that the **whole migration had been rolled back**, not only the failing statement. EF Core runs each migration inside a database transaction on SQL Server: the three `ADD COLUMN` statements, the `UPDATE` and the insert into `__EFMigrationsHistory` either all succeed or none do. The database was left exactly as before, the migration was still listed as pending, and it could simply be run again after the fix. Without the transaction, the database would have had the new columns but no history row; the next `database update` would then fail on "column already exists", and the columns would have to be dropped by hand.
+- The automated tests did not catch this. They build the schema from the model (`EnsureCreated`) on SQLite and never run the SQL Server-specific data migration.
+
+**Root cause**
+The backfill SQL used an outer-query column inside an aggregate together with inner-query columns, which SQL Server forbids (error 8124).
+
+**Fix**
+Each period in Info Requested is a pair (entry *into* Info Requested, entry *out of* it), and a decided application has no open period. So the total waiting time is Σ(ends) − Σ(starts), and the point the times are measured from cancels out. The aggregate now measures from a fixed date, `DATEDIFF_BIG(SECOND, '2000-01-01', ae.OccurredAtUtc)`, and no longer refers to the outer query. After the fix the migration applied cleanly. The backfilled values for the four seeded decided applications (5/2, 4/4, 6/6 and 9/6 days, averages 6.0 and 4.5) were checked against the values the domain calculates for the same history.
+
+**Regression test**
+None automated. The integration tests run on SQLite and cannot execute SQL Server-specific SQL. The protection is the existing practice: every migration is applied to the local SQL Server database and its result checked by query before it is committed. In the deployment step, the idempotent migration script will also be run in CI against a SQL Server container (to be decided there), which would catch this class of error automatically.
+
+**Lesson**
+Hand-written SQL in a migration is code that the normal test suite never runs, so it needs its own check against the real database engine. The migration transaction turned what could have been a half-migrated database into a simple "fix and run again".
+

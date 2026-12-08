@@ -3,7 +3,7 @@
 | Item          | Value                                  |
 |---------------|----------------------------------------|
 | Document      | Requirements Specification             |
-| Version       | 1.4 (A-04 extended to return for review) |
+| Version       | 1.5 (A-16: staff shown as "Bank", own resubmission comment) |
 | Date          | 2026-12-07                             |
 | Status        | Approved by client (2026-12-07)        |
 | Related docs  | process-flow.md, user-stories.md, uat-test-cases.md |
@@ -76,7 +76,7 @@ A small commercial bank in Malaysia handles SME (small and medium enterprise) lo
 | A-13 | Times are stored in UTC and displayed in Malaysia time (MYT, UTC+8). | BA proposal |
 | A-14 | All demo data is fictional. No real company or personal data is used. | Client brief |
 | A-15 | When a user requests another user's application, the API returns 404 Not Found rather than 403, so it does not reveal that the application exists. | Client (confirmed 2026-12-07) |
-| A-16 | Applicants see a **filtered timeline**: status changes, the officer's info-request comment, and the final outcome. They do **not** see internal recommendation comments, decision reasons or return-for-review comments. On rejection they see the standard message: *"Your application was not approved. Please contact the bank for details."* Staff see the full audit trail. | Client (confirmed 2026-12-07) |
+| A-16 | Applicants see a **filtered timeline**: status changes, the officer's info-request comment, and the final outcome. They do **not** see internal recommendation comments, decision reasons or return-for-review comments. On rejection they see the standard message: *"Your application was not approved. Please contact the bank for details."* Every step taken by bank staff is shown as **"Bank"**; staff names, emails and roles are never shown to applicants. Applicants also see **their own** comment when resubmitting. Staff see the full audit trail. | Client (confirmed 2026-12-07; "Bank" label and own comment confirmed 2026-12-08) |
 
 ## 5. Functional requirements
 

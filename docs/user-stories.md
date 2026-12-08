@@ -86,7 +86,7 @@ Fictional demo users used in the examples:
 | 1 | **Given** I have three applications, **when** I open "My applications", **then** I see all three with company name, amount, status and last updated date, and I do not see anyone else's. |
 | 2 | **Given** I open one application, **when** the page loads, **then** I see a timeline, newest first, with date and time (MYT), the action, the new status and any comment addressed to me. |
 | 3 | **Given** I change the URL to another applicant's application ID, **when** the page loads, **then** I see "Application not found" (API returns 404). |
-| 4 | **Given** my application has been through review, **when** I view its timeline, **then** I see each status change and the officer's info-request comment, but **not** the officer's recommendation comment, the approver's reason or return-for-review comments (A-16). |
+| 4 | **Given** my application has been through review, **when** I view its timeline, **then** I see each status change and the officer's info-request comment, but **not** the officer's recommendation comment, the approver's reason or return-for-review comments (A-16). Steps taken by staff are shown as "Bank", without names, and my own resubmission comment is shown. |
 | 5 | **Given** my application was **Rejected**, **when** I open it, **then** I see "Your application was not approved. Please contact the bank for details." and not the internal reason. |
 
 ### US-06 Respond to a request for more information
