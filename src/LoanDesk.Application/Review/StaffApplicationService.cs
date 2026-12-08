@@ -98,17 +98,23 @@ public sealed class StaffApplicationService(
     // ----- Visibility ----------------------------------------------------------
 
     /// <summary>
-    /// Officers see every submitted application; Approvers only those waiting for a
-    /// decision; nobody on the staff side sees drafts. Anything else is "not found".
+    /// FR-30. Officers see every submitted application. Approvers see those waiting for a
+    /// decision, plus, read-only, those they approved or rejected themselves. Nobody on the
+    /// staff side sees drafts. Anything else is "not found".
     /// </summary>
-    public static bool CanView(StaffUser staff, ApplicationStatus status) =>
-        status != ApplicationStatus.Draft
-        && (staff.IsLoanOfficer || (staff.IsApprover && status == ApplicationStatus.PendingApproval));
+    public static bool CanView(StaffUser staff, LoanApplication application) =>
+        application.Status != ApplicationStatus.Draft
+        && (staff.IsLoanOfficer
+            || (staff.IsApprover && (application.Status == ApplicationStatus.PendingApproval || DecidedBy(staff, application))));
+
+    // A decided application is in a final status, so at most one Approve or Reject entry exists.
+    private static bool DecidedBy(StaffUser staff, LoanApplication application) =>
+        application.AuditEntries.Any(e => e.Action is LoanAction.Approve or LoanAction.Reject && e.UserId == staff.UserId);
 
     private async Task<LoanApplication> LoadVisibleAsync(StaffUser staff, Guid id, CancellationToken ct)
     {
         var application = await repository.GetAsync(id, ct);
-        if (application is null || !CanView(staff, application.Status))
+        if (application is null || !CanView(staff, application))
         {
             throw new NotFoundException("Application not found.");
         }

@@ -3,8 +3,8 @@
 | Item          | Value                                  |
 |---------------|----------------------------------------|
 | Document      | Requirements Specification             |
-| Version       | 1.5 (A-16: staff shown as "Bank", own resubmission comment) |
-| Date          | 2026-12-07                             |
+| Version       | 1.6 (FR-30: deciding approver keeps read-only access) |
+| Date          | 2026-12-08                             |
 | Status        | Approved by client (2026-12-07)        |
 | Related docs  | process-flow.md, user-stories.md, uat-test-cases.md |
 
@@ -115,7 +115,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 ### 5.4 Decision (Approver)
 | ID    | Requirement | Priority |
 |-------|-------------|----------|
-| FR-30 | Approvers see a queue of applications in Pending Approval only (not the officer review queue). For any application in that queue they can open the full details, documents and audit timeline read-only. | M |
+| FR-30 | Approvers see a queue of applications in Pending Approval only (not the officer review queue). For any application in that queue they can open the full details, documents and audit timeline read-only. After approving or rejecting an application, the deciding approver keeps read-only access to it (details, documents and timeline); it no longer appears in their queue, and other approvers cannot open it. | M |
 | FR-31 | Approvers can approve or reject with a mandatory reason. | M |
 | FR-32 | The system blocks any approver action (approve, reject, return for review) by the same user who made the latest recommendation (A-04). | M |
 | FR-33 | Approvers can return an application to the officer for further review (Pending Approval → Under Review) with a comment. | S |

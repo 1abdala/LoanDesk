@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using LoanDesk.Application.Review;
+using LoanDesk.Application.Timeline;
 using LoanDesk.Domain.Common;
 using LoanDesk.Domain.LoanApplications;
 using LoanDesk.Infrastructure.Persistence;
@@ -140,12 +141,34 @@ public class ApproverDecisionTests(LoanDeskApiFactory factory) : IClassFixture<L
         var both = await factory.CreateClientAsAsync(UserRole.LoanOfficer, UserRole.Approver);
         await approver.PostAsJsonAsync($"{BaseUrl}/{id}/{decision}", new { reason = "Decided." });
 
-        // An approver-only user no longer sees it; a user who can still see it gets no actions and a 409.
-        Assert.Equal(HttpStatusCode.NotFound, (await approver.GetAsync($"{BaseUrl}/{id}")).StatusCode);
+        // The deciding approver still sees it, read-only; nobody can act on it again (409).
+        Assert.Empty((await ReadAsync(await approver.GetAsync($"{BaseUrl}/{id}"))).AvailableActions);
         var seen = await ReadAsync(await both.GetAsync($"{BaseUrl}/{id}"));
         Assert.Empty(seen.AvailableActions);
         var again = await both.PostAsJsonAsync($"{BaseUrl}/{id}/approve", new { reason = "Again." });
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("approve")]
+    [InlineData("reject")]
+    public async Task Approver_keeps_read_only_access_to_their_own_decisions_only(string decision)
+    {
+        var id = await factory.PendingApprovalAsync();
+        var decider = await factory.CreateClientAsAsync(UserRole.Approver);
+        var otherApprover = await factory.CreateClientAsAsync(UserRole.Approver);
+        await ReadAsync(await decider.PostAsJsonAsync($"{BaseUrl}/{id}/{decision}", new { reason = "Decided." }));
+
+        // FR-30 / UAT-30: the decider can open the details and the timeline, with no actions.
+        var seen = await ReadAsync(await decider.GetAsync($"{BaseUrl}/{id}"));
+        Assert.Empty(seen.AvailableActions);
+        var timeline = await decider.GetFromJsonAsync<List<StaffTimelineEntry>>($"{BaseUrl}/{id}/timeline", Json.Options);
+        Assert.Equal("Decided.", timeline![0].Comment);
+        Assert.DoesNotContain(id, await ApprovalQueueIdsAsync(decider));
+
+        // Another approver did not decide it, so for them it does not exist.
+        Assert.Equal(HttpStatusCode.NotFound, (await otherApprover.GetAsync($"{BaseUrl}/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherApprover.GetAsync($"{BaseUrl}/{id}/timeline")).StatusCode);
     }
 
     // ----- Four-eyes rule (UAT-29) -----

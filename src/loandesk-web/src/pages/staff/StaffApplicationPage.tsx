@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { staffApi } from '../../api/staff'
-import type { StaffApplication } from '../../api/types'
+import type { ApplicationStatus, StaffApplication } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { DetailsView } from '../../components/DetailsView'
 import { ErrorList } from '../../components/ErrorList'
@@ -14,6 +14,8 @@ import { NotFoundPage } from '../NotFoundPage'
 import { ActionsPanel } from './ActionsPanel'
 import { StaffTimeline } from './StaffTimeline'
 
+const APPROVER_VISIBLE: ApplicationStatus[] = ['PendingApproval', 'Approved', 'Rejected']
+
 /** US-07 - US-12: an application as staff see it. Read-only details; actions depend on role and status. */
 export function StaffApplicationPage() {
   const { id = '' } = useParams()
@@ -22,7 +24,7 @@ export function StaffApplicationPage() {
   const timeline = useLoad((signal) => staffApi.timeline(id, signal), id)
 
   // After an action the API returns the updated application; it is shown directly,
-  // because an approver may no longer be allowed to load it again (FR-30).
+  // because after a return for review an approver may no longer load it (FR-30).
   const [updated, setUpdated] = useState<StaffApplication | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [downloadError, setDownloadError] = useState<ApiError | null>(null)
@@ -33,14 +35,16 @@ export function StaffApplicationPage() {
   if (!application) return <p className="muted">Loading…</p>
 
   // Mirrors the API's visibility rule (StaffApplicationService.CanView) only to avoid
-  // requests that would now return 404; the API still decides.
+  // requests that would now return 404; the API still decides. An approver-only user
+  // reaches an Approved or Rejected application here only by having decided it.
   const isOfficer = session?.roles.includes('LoanOfficer') ?? false
-  const stillVisible = isOfficer || application.status === 'PendingApproval'
+  const visibleTo = (status: ApplicationStatus) => isOfficer || APPROVER_VISIBLE.includes(status)
+  const stillVisible = visibleTo(application.status)
 
   const handleDone = (result: StaffApplication, text: string) => {
     setUpdated(result)
     setMessage(text)
-    if (isOfficer || result.status === 'PendingApproval') timeline.reload()
+    if (visibleTo(result.status)) timeline.reload()
   }
 
   const download = async (documentId: string) => {

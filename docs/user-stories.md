@@ -3,8 +3,8 @@
 | Item          | Value                                         |
 |---------------|-----------------------------------------------|
 | Document      | User Stories with Acceptance Criteria         |
-| Version       | 1.2 (US-11 #4 added for A-04)                 |
-| Date          | 2026-12-07                                    |
+| Version       | 1.3 (US-10 #2a: access to own decisions)      |
+| Date          | 2026-12-08                                    |
 | Status        | Approved by client (2026-12-07)               |
 | Related docs  | requirements.md, process-flow.md (T1–T8), uat-test-cases.md |
 
@@ -148,6 +148,7 @@ Fictional demo users used in the examples:
 | 1 | **Given** I am logged in as an Approver, **when** I open my queue, **then** I see only **Pending Approval** applications, each showing the officer's recommendation. I do not see the officers' review queue. |
 | 1a | **Given** an application in my queue, **when** I open it, **then** I see the full application details, the documents and the complete audit timeline **read-only**: there are no edit controls, and only the decision actions (Approve, Reject, Return for review) are available. |
 | 2 | **Given** a Pending Approval application recommended by `officer1`, **when** I approve it with a reason, **then** the status becomes **Approved** and the timeline records my name and reason. |
+| 2a | **Given** I approved or rejected an application, **when** I open it again, **then** I see its details, documents and timeline read-only with no actions, and it is no longer in my queue. Another approver who did not decide it cannot open it (404). |
 | 3 | **Given** the same, **when** I reject with a reason, **then** the status becomes **Rejected**. |
 | 4 | **Given** I leave the reason empty, **when** I approve or reject, **then** I see "A reason is required" (400) and the status does not change. |
 | 5 | **Given** `officerapprover` recommended this application, **when** `officerapprover` tries to approve or reject it, **then** the action is refused (409) with "The user who recommended an application cannot make the final decision". |

@@ -197,25 +197,45 @@ describe('Approver (US-10, US-11, A-04)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('cannot make the final decision')
   })
 
-  it('after approving, shows the result without loading what the approver may no longer see (UAT-30)', async () => {
+  it('after approving, shows the result read-only and refreshes the audit trail (UAT-30)', async () => {
     asStaff(['Approver'])
-    let timelineCalls = 0
+    let decided = false
     const api = fakeApi({
       [`GET ${app}`]: () => jsonResponse(200, pending),
-      [`GET ${app}/timeline`]: () => { timelineCalls++; return jsonResponse(200, pendingTimeline) },
-      [`POST ${app}/approve`]: () => jsonResponse(200, { ...pending, status: 'Approved', availableActions: [] }),
+      [`GET ${app}/timeline`]: () => jsonResponse(200, decided
+        ? [{ ...pendingTimeline[0], id: 'e4', action: 'Approve', fromStatus: 'PendingApproval', toStatus: 'Approved', userEmail: 'approver1@loandesk.demo', userRole: 'Approver', recommendation: null, comment: 'Meets credit policy; recommended by officer.' }, ...pendingTimeline]
+        : pendingTimeline),
+      [`POST ${app}/approve`]: () => { decided = true; return jsonResponse(200, { ...pending, status: 'Approved', availableActions: [] }) },
     })
     renderApp(`/applications/${APP_ID}`)
 
     await userEvent.type(await screen.findByLabelText('Reason for the decision'), 'Meets credit policy; recommended by officer.')
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
 
-    expect(await screen.findByText(/Application approved\. It has left your approval queue\./)).toBeInTheDocument()
-    expect(screen.getAllByText('Approved')[0]).toBeInTheDocument()
+    expect(await screen.findByText('Application approved.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Actions' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download financial-statement.pdf' })).toBeInTheDocument()
+    const entries = within(screen.getByRole('list', { name: 'Audit trail' }))
+    expect((await entries.findAllByRole('listitem'))[0]).toHaveTextContent('approver1@loandesk.demo (Approver)')
+    expect(JSON.parse(String(api.mock.calls.find(([, i]) => i?.method === 'POST')![1]!.body))).toEqual({ reason: 'Meets credit policy; recommended by officer.' })
+  })
+
+  it('after returning for review, does not load what the approver may no longer see (UAT-28)', async () => {
+    asStaff(['Approver'])
+    let timelineCalls = 0
+    fakeApi({
+      [`GET ${app}`]: () => jsonResponse(200, pending),
+      [`GET ${app}/timeline`]: () => { timelineCalls++; return jsonResponse(200, pendingTimeline) },
+      [`POST ${app}/return-for-review`]: () => jsonResponse(200, { ...pending, status: 'UnderReview', recommendation: null, availableActions: [] }),
+    })
+    renderApp(`/applications/${APP_ID}`)
+
+    await userEvent.type(await screen.findByLabelText('Comment to the loan officer'), 'Please confirm the van quotation is attached.')
+    await userEvent.click(screen.getByRole('button', { name: 'Return for review' }))
+
+    expect(await screen.findByText(/Returned to the loan officer\. It has left your approval queue\./)).toBeInTheDocument()
     expect(screen.queryByText('Audit trail')).not.toBeInTheDocument()
     expect(timelineCalls).toBe(1)
-    expect(JSON.parse(String(api.mock.calls.at(-1)![1]!.body))).toEqual({ reason: 'Meets credit policy; recommended by officer.' })
   })
 })
 
