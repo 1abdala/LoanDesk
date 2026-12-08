@@ -1,3 +1,4 @@
+using LoanDesk.Api.Hosting;
 using LoanDesk.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -17,6 +18,10 @@ public class EndpointSecurityTests(LoanDeskApiFactory factory) : IClassFixture<L
         "POST api/auth/login",
         "POST api/auth/register",
         "GET /health",
+        // The React app's pages (index.html), and 404 for unknown /api, /openapi and /swagger paths.
+        // Neither returns any data. (Fallbacks have no method metadata, so Describe shows GET.)
+        $"GET {WebAppHosting.FallbackPattern}",
+        $"GET {WebAppHosting.NotFoundPattern}",
     ];
 
     [Fact]

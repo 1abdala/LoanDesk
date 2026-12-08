@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using LoanDesk.Api.Auth;
 using LoanDesk.Api.Errors;
+using LoanDesk.Api.Hosting;
 using LoanDesk.Api.OpenApi;
 using LoanDesk.Application;
 using LoanDesk.Infrastructure;
@@ -39,12 +40,11 @@ var app = builder.Build();
 app.UseExceptionHandler();   // runs ApiExceptionHandler; anything else -> 500 ProblemDetails, no stack trace
 app.UseStatusCodePages();    // empty 401/403/404 responses -> ProblemDetails body
 
-// Browsers must trust the Content-Type we send (e.g. never treat a download as HTML).
-app.Use(async (context, next) =>
+app.UseSecurityHeaders();    // nosniff, Content-Security-Policy, framing and referrer rules
+if (!app.Environment.IsDevelopment())
 {
-    context.Response.Headers.XContentTypeOptions = "nosniff";
-    await next();
-});
+    app.UseHsts();           // browsers remember to use HTTPS only (sent on HTTPS responses)
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -53,6 +53,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// The built React app (wwwroot). Placed before authentication: the page and its files are
+// public; the data comes from the API, which requires a token.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseAuthentication();     // who are you? (reads the JWT)
 app.UseAuthorization();      // are you allowed? (policies, fallback policy)
 
@@ -62,11 +68,12 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
 }
+app.MapWebAppFallback();     // deep links in the React app; never /api, /openapi or /swagger
 
-if (app.Environment.IsDevelopment())
+if (DemoDataSettings.ShouldSeed(app.Environment, app.Configuration))
 {
     using var scope = app.Services.CreateScope();
-    // Fictional demo data for local testing and UAT; never runs outside Development.
+    // Fictional demo data: in Development, and on the Azure demo site (DemoData:Enabled).
     await scope.ServiceProvider.GetRequiredService<DemoUserSeeder>()
         .SeedAsync(app.Configuration["DemoUsers:Password"]);
     await scope.ServiceProvider.GetRequiredService<DemoApplicationSeeder>().SeedAsync();

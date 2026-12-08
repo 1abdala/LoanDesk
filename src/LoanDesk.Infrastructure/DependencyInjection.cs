@@ -24,7 +24,10 @@ public static class DependencyInjection
         this IServiceCollection services, string connectionString, string documentStorageRoot)
     {
         // Scoped lifetime: one DbContext per HTTP request.
-        services.AddDbContext<LoanDeskDbContext>(options => options.UseSqlServer(connectionString));
+        // Retry transient SQL errors, e.g. 40613 while a paused serverless database resumes.
+        // Safe because the code uses no explicit transactions (each SaveChanges is one unit).
+        services.AddDbContext<LoanDeskDbContext>(options =>
+            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
 
         services.AddScoped<ILoanApplicationRepository, LoanApplicationRepository>();
         services.AddScoped<IReviewQueueQueries, ReviewQueueQueries>();

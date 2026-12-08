@@ -15,7 +15,7 @@ namespace LoanDesk.IntegrationTests.Infrastructure;
 /// Starts the real API in memory, but swaps SQL Server for an in-memory SQLite
 /// database so tests need no database server (also on the CI runner).
 /// </summary>
-public sealed class LoanDeskApiFactory : WebApplicationFactory<Program>
+public class LoanDeskApiFactory : WebApplicationFactory<Program>
 {
     // An in-memory SQLite database lives only as long as its connection is open,
     // so one connection is kept open for the lifetime of the factory.
