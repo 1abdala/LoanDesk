@@ -26,7 +26,7 @@ namespace LoanDesk.Infrastructure.Persistence.Migrations
 
             // Data migration (hand-written): applications submitted before this column existed
             // get their first submission time from the audit trail, so the queue order is correct.
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlAfterSchemaChanges("""
                 UPDATE la
                 SET la.SubmittedAtUtc = (
                     SELECT MIN(ae.OccurredAtUtc)

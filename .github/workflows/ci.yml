@@ -1,0 +1,150 @@
+# Continuous integration: every push to main and every pull request must build, pass all
+# tests, and produce a database migration script that really runs on SQL Server.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # run by hand from the Actions tab
+
+# The workflow only reads the code; it cannot push, comment or change settings.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, now pointless, run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    name: Backend - build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json # the same SDK as on the developer machine
+
+      - run: dotnet restore LoanDesk.slnx
+
+      # Warnings are errors (Directory.Build.props), so a warning also fails the build.
+      - run: dotnet build LoanDesk.slnx --configuration Release --no-restore
+
+      # Unit tests, and integration tests through the real API (WebApplicationFactory, SQLite in memory).
+      - run: dotnet test LoanDesk.slnx --configuration Release --no-build --logger trx --results-directory TestResults
+
+      - name: Keep the test results when tests fail
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 7
+
+  migrations:
+    name: Migration script - runs on SQL Server
+    # The tests use SQLite, so hand-written SQL in migrations is never run by them
+    # (DEBUGGING.md, BUG-003 and BUG-004). This job runs the deployment script on real SQL Server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - run: dotnet tool restore # dotnet-ef, version pinned in dotnet-tools.json
+
+      # The same script the deployment will run: each migration runs only if it is not yet in
+      # __EFMigrationsHistory, so it is safe on an empty database and on an up-to-date one.
+      - name: Generate the idempotent migration script
+        run: >
+          dotnet ef migrations script --idempotent
+          --project src/LoanDesk.Infrastructure --startup-project src/LoanDesk.Api
+          --output artifacts/migrate.sql
+
+      # A throwaway password made for this run only: nothing is stored in the repository.
+      # add-mask hides it in the log; "-e NAME" without a value passes it from the environment,
+      # so it never appears on a command line.
+      - name: Start SQL Server in a container
+        run: |
+          password="$(openssl rand -hex 16)Aa1!"
+          echo "::add-mask::$password"
+          echo "SQLCMDPASSWORD=$password" >> "$GITHUB_ENV"
+          MSSQL_SA_PASSWORD="$password" docker run --detach --name sql \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD \
+            mcr.microsoft.com/mssql/server:2022-latest
+
+      - name: Wait until SQL Server accepts connections
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker exec -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd \
+                 -S localhost -U sa -C -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs sql
+          exit 1
+
+      # sqlcmd options: -b stop with an error exit code on the first SQL error;
+      # -I QUOTED_IDENTIFIER ON, which filtered indexes need (sqlcmd starts with it OFF);
+      # -C trust the container's self-signed certificate.
+      - name: Apply the script to an empty database, then apply it again
+        run: |
+          sql() { docker exec -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -I "$@"; }
+          docker cp artifacts/migrate.sql sql:/tmp/migrate.sql
+          sql -Q "CREATE DATABASE LoanDesk"
+          echo "--- First run: creates the schema"
+          sql -d LoanDesk -i /tmp/migrate.sql > first-run.log
+          echo "--- Second run: must change nothing and raise no error"
+          sql -d LoanDesk -i /tmp/migrate.sql > second-run.log
+
+      - name: Check that every migration is recorded
+        run: |
+          expected=$(dotnet ef migrations list --no-build --no-connect \
+            --project src/LoanDesk.Infrastructure --startup-project src/LoanDesk.Api \
+            | grep -cE '^[0-9]{14}_')
+          applied=$(docker exec -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b \
+            -d LoanDesk -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM __EFMigrationsHistory")
+          echo "Migrations in the code: $expected; recorded in the database: $applied"
+          test "$expected" -gt 0 && test "$expected" -eq "$applied"
+
+      - name: Keep the migration script
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: migration-script
+          path: artifacts/migrate.sql
+          retention-days: 7
+
+  frontend:
+    name: Frontend - lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/loandesk-web
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24 # LTS; meets every package's "engines" range
+          cache: npm
+          cache-dependency-path: src/loandesk-web/package-lock.json
+
+      - run: npm ci # exactly the versions in package-lock.json
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build # type check (tsc -b) and production build

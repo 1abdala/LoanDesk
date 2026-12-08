@@ -36,7 +36,7 @@ namespace LoanDesk.Infrastructure.Persistence.Migrations
             // entry FROM InfoRequested, and a decided application has no open period. This avoids
             // pairing rows in SQL; the domain does the same calculation by walking the entries.
             // Times are measured from a fixed date: starts and ends come in pairs, so it cancels out.
-            migrationBuilder.Sql("""
+            migrationBuilder.SqlAfterSchemaChanges("""
                 UPDATE la
                 SET la.DecidedAtUtc = d.DecidedAtUtc,
                     la.TotalProcessingDays = DATEDIFF_BIG(SECOND, la.SubmittedAtUtc, d.DecidedAtUtc) / 86400.0,

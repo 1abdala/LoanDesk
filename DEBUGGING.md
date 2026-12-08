@@ -7,6 +7,7 @@ Real bugs found while building LoanDesk. Each entry records the symptom, how it 
 | BUG-001 | Supporting documents could exist without an application | EF Core migration review | Fixed |
 | BUG-002 | Deleting a document failed with 500 when the upload folder did not exist | Storage unit test | Fixed |
 | BUG-003 | Data migration for processing times failed on SQL Server (error 8124) | Applying the migration locally | Fixed |
+| BUG-004 | The idempotent migration script (used for deployment) failed on SQL Server | Rehearsing the CI migration check | Fixed |
 
 ---
 
@@ -102,8 +103,55 @@ The backfill SQL used an outer-query column inside an aggregate together with in
 Each period in Info Requested is a pair (entry *into* Info Requested, entry *out of* it), and a decided application has no open period. So the total waiting time is Σ(ends) − Σ(starts), and the point the times are measured from cancels out. The aggregate now measures from a fixed date, `DATEDIFF_BIG(SECOND, '2000-01-01', ae.OccurredAtUtc)`, and no longer refers to the outer query. After the fix the migration applied cleanly. The backfilled values for the four seeded decided applications (5/2, 4/4, 6/6 and 9/6 days, averages 6.0 and 4.5) were checked against the values the domain calculates for the same history.
 
 **Regression test**
-None automated. The integration tests run on SQLite and cannot execute SQL Server-specific SQL. The protection is the existing practice: every migration is applied to the local SQL Server database and its result checked by query before it is committed. In the deployment step, the idempotent migration script will also be run in CI against a SQL Server container (to be decided there), which would catch this class of error automatically.
+None in the test suite: the integration tests run on SQLite and cannot execute SQL Server-specific SQL. Every migration is applied to the local SQL Server database and its result checked by query before it is committed. Since BUG-004, the CI job "Migration script - runs on SQL Server" (`.github/workflows/ci.yml`) also runs the deployment script against SQL Server in a container on every push, which catches this class of error automatically.
 
 **Lesson**
 Hand-written SQL in a migration is code that the normal test suite never runs, so it needs its own check against the real database engine. The migration transaction turned what could have been a half-migrated database into a simple "fix and run again".
 
+---
+
+## BUG-004 – The idempotent migration script (used for deployment) failed on SQL Server
+
+**Found:** 2026-12-08, while rehearsing the planned CI check locally: the idempotent script was generated with `dotnet ef migrations script --idempotent` and run with `sqlcmd` against an empty scratch database on the local SQL Server, twice.
+
+**Symptom**
+Every migration had applied cleanly with `dotnet ef database update`, but the script failed. There were two separate errors, one behind the other:
+
+```
+Msg 1934: CREATE INDEX failed because the following SET options have incorrect settings: 'QUOTED_IDENTIFIER'.
+```
+
+and, once that was solved:
+
+```
+Msg 207, Level 16, State 1, Line 30
+Invalid column name 'SubmittedAtUtc'.
+```
+
+Only the first two migrations were recorded in `__EFMigrationsHistory`; the third had been rolled back by its transaction (as in BUG-003).
+
+**Investigation**
+- *Error 1934.* The failing statements were Identity's filtered unique indexes (`UserNameIndex`, `RoleNameIndex`: `... WHERE [NormalizedUserName] IS NOT NULL`). SQL Server only creates a filtered index when `QUOTED_IDENTIFIER` is ON. EF's own connection turns it on; `sqlcmd` starts with it OFF unless it is given `-I`. This is a property of how the script is run, not a bug in the script.
+- *Error 207.* The failing statement was the hand-written backfill in `AddReviewQueueAndConcurrency`: `UPDATE ... SET la.SubmittedAtUtc = ...`. The `ALTER TABLE ... ADD [SubmittedAtUtc]` comes before it in the same migration, so the order was right.
+- The difference is in how the SQL is sent. `database update` sends each statement as its own command. The idempotent script wraps each statement in `IF NOT EXISTS (... __EFMigrationsHistory ...) BEGIN ... END` and puts a whole migration into **one batch** (one `GO`). SQL Server compiles a whole batch before running any of it. At compile time the column does not exist yet, and deferred name resolution only covers missing *tables*, not missing *columns* of an existing table. So the batch is rejected before the `ALTER TABLE` ever runs.
+- The `AddProcessingTimes` backfill (BUG-003) has the same problem with `DecidedAtUtc` and the other new columns.
+- The generated script showed that EF already avoids this for its own SQL: its seed data and filtered indexes appear as `EXEC(N'...')`.
+
+**Root cause**
+Hand-written SQL in a migration referred to columns added earlier in the same migration. That works when statements are sent one by one, but not when the whole migration is compiled as one batch, which is what the deployment script does.
+
+**Fix**
+- A small helper, `MigrationSql.SqlAfterSchemaChanges` (in `Persistence/Migrations`), sends the SQL as `EXEC(N'...')`, doubling any single quotes. `EXEC` compiles its text only when that statement runs, after the columns exist. Both backfills use it. Their SQL text is unchanged, so the migrations stay readable.
+- Changing already-applied migrations is safe here: a database that has them recorded in `__EFMigrationsHistory` never runs them again, and the statements do the same work. No shared or production database exists yet.
+- Every run of the script (CI now, deployment later) uses `sqlcmd -I`.
+
+**Verification**
+- Empty database: the script ran twice with exit code 0 and no errors. All 4 migrations were recorded and all 11 tables created.
+- Without `-I`, the run still fails with error 1934, which confirms that switch is needed.
+- Upgrade with data: a scratch database was built up to migration 2 and the 14 applications and 54 audit entries of the local database were copied in. The full script then applied migrations 3 and 4. All backfilled values matched the values the domain had recorded, except one live-approved application that differed by 0.53 seconds: the SQL counts whole seconds and the domain counts exact ticks. Both round to the same value at the one decimal shown.
+
+**Regression test**
+The CI job "Migration script - runs on SQL Server" (`.github/workflows/ci.yml`) generates the idempotent script on every push and pull request. It runs the script twice against SQL Server 2022 in a container (`sqlcmd -b -I`, so any SQL error fails the job) and checks that every migration in the code is recorded in `__EFMigrationsHistory`.
+
+**Lesson**
+The way a migration is applied is part of what has to be tested. "Works with `database update`" did not mean "works with the script that deployment will run". Rehearse the deployment path itself, with the same tool and options, before it is needed.
