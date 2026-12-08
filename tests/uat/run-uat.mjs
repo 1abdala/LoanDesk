@@ -87,7 +87,7 @@ async function shot(name) {
   if (!SCREENSHOTS) return
   await mkdir(SCREENSHOTS, { recursive: true })
   await page.waitForTimeout(300)
-  await page.screenshot({ path: path.join(SCREENSHOTS, `${name}.png`), fullPage: false })
+  await page.screenshot({ path: path.join(SCREENSHOTS, `${name}.png`) })
 }
 
 async function login(email, password = DEMO_PASSWORD) {
@@ -666,6 +666,8 @@ await uat('UAT-32', async () => {
   check(statusChanges.slice(0, -1).every((n) => n === 2), 'An entry lacks from- or to-status')
   const controls = await page.getByRole('list', { name: 'Audit trail' }).locator('button, input, textarea, a').count()
   check(controls === 0, 'The audit trail has controls')
+  await page.getByRole('heading', { name: 'Audit trail' }).scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollBy(0, -80))
   await shot('07-staff-audit-trail')
   return `${entries.length} entries, newest first; oldest to newest: ${actual.join(' → ')}. Each shows person, role, ` +
     'MYT time and statuses; no edit or delete controls.'
