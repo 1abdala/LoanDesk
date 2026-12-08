@@ -4,6 +4,7 @@ using LoanDesk.Api.Errors;
 using LoanDesk.Api.OpenApi;
 using LoanDesk.Application;
 using LoanDesk.Infrastructure;
+using LoanDesk.Infrastructure.DemoData;
 using LoanDesk.Infrastructure.Identity;
 using LoanDesk.Infrastructure.Persistence;
 
@@ -65,8 +66,10 @@ if (app.Environment.IsDevelopment())
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
+    // Fictional demo data for local testing and UAT; never runs outside Development.
     await scope.ServiceProvider.GetRequiredService<DemoUserSeeder>()
         .SeedAsync(app.Configuration["DemoUsers:Password"]);
+    await scope.ServiceProvider.GetRequiredService<DemoApplicationSeeder>().SeedAsync();
 }
 
 app.Run();

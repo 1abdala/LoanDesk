@@ -3,7 +3,7 @@
 | Item          | Value                                           |
 |---------------|-------------------------------------------------|
 | Document      | UAT Test Cases                                  |
-| Version       | 0.1 (draft for client review)                   |
+| Version       | 0.3 (seeded data and UAT-35 values added)       |
 | Date          | 2026-12-07                                      |
 | Status        | Awaiting review                                 |
 | Related docs  | user-stories.md (US-01 – US-14), requirements.md |
@@ -51,6 +51,21 @@ These tests let the client confirm that LoanDesk does what was agreed in the use
 | `too-large.pdf` | Valid PDF, about 6 MB |
 | `not-really-a-pdf.pdf` | A Word document renamed to `.pdf` |
 | `letter.docx` | A Word document |
+
+**Seeded demo data.** Before the run, the environment contains these fictional applications (in addition to the accounts above). Dates are relative to the day the data was loaded; "day 0" is the first submission at 09:00 MYT.
+
+| Applicant | Purpose | Amount | Status | History |
+|-----------|---------|--------|--------|---------|
+| Kedai Maju | Delivery van for the Shah Alam branch | RM 120,000 | Approved | The **8-entry path** of US-12: submitted day 0 09:00, info requested day 1 09:00, resubmitted day 4 09:00, recommended by officer1, approved by approver1 day 5 09:00. Total **5 days**, Info Requested 3 days, bank processing **2 days** |
+| Teknik Sinar | CNC milling machine | RM 450,000 | Approved | No information request. Total **4 days**, bank processing **4 days** |
+| Teknik Sinar | Factory extension | RM 900,000 | Rejected | Officer recommended reject. Total **6 days**, bank processing **6 days** |
+| Kedai Maju | Working capital for festive season stock | RM 60,000 | Rejected | Info requested by officerapprover, 3 days waiting. Total **9 days**, bank processing **6 days** |
+| Kedai Maju | Cold room for fresh produce | RM 85,000 | Pending Approval | Recommended by **officerapprover**, who therefore sees no approver actions on it (A-04) |
+| Teknik Sinar | Delivery lorry | RM 300,000 | Pending Approval | Recommended approve by officer1 |
+| Kedai Maju | Point-of-sale system upgrade | RM 35,000 | Info Requested | Waiting for the supplier quotation |
+| Teknik Sinar | Forklift for the warehouse | RM 95,000 | Under Review | Picked up by officer1 |
+| Teknik Sinar | Laser cutting machine | RM 250,000 | Submitted | Not yet picked up (outside the UAT-21 amount filter on purpose) |
+| Kedai Maju | Renovation of the Klang shop | RM 75,000 | Draft | Partly filled in; not visible to staff |
 
 **Date rule for company-age tests:** "today" means the day the test is run. Example: if the test is run on 15 Jan 2027, then "today minus 2 years" is 15 Jan 2025.
 
@@ -119,7 +134,7 @@ These tests let the client confirm that LoanDesk does what was agreed in the use
 |----|-------|-------|-----------------|---------------|-----------|
 | UAT-27 | US-10 | 1. Log in as `approver1@loandesk.demo`.<br>2. Look at the menu and open the **Approval queue**.<br>3. Open App A. | 2: Only **Pending Approval** applications are listed, each showing the officer's recommendation. There is no officer review queue in the menu.<br>3: All details, documents and the full timeline are shown read-only, with no edit controls. The only actions are **Approve**, **Reject** and **Return for review**. | | |
 | UAT-28 | US-11 | 1. On App A, click **Return for review** with an empty comment.<br>2. Enter `Please confirm the van quotation is attached.` and click **Return for review**. | 1: "A comment is required"; the status does not change.<br>2: Status becomes **Under Review**. App A leaves the approval queue. | | |
-| UAT-29 | US-10 | 1. Log in as `officerapprover@loandesk.demo`.<br>2. Open App A in the review queue and click **Recommend approve** with comment `Quotation verified.`<br>3. Go to the **Approval queue**, open App A and click **Approve** with reason `Test`. | 2: Status becomes **Pending Approval**.<br>3: The decision is refused with "The user who recommended an application cannot make the final decision". Status stays **Pending Approval**. | | |
+| UAT-29 | US-10, US-11 | 1. Log in as `officerapprover@loandesk.demo`.<br>2. Open App A in the review queue and click **Recommend approve** with comment `Quotation verified.`<br>3. Go to the **Approval queue** and open App A.<br>4. In Swagger (still logged in as `officerapprover`), call `POST /api/applications/{App A id}/approve` with reason `Test`, then `POST .../return-for-review` with comment `Test`. | 2: Status becomes **Pending Approval**.<br>3: App A is shown read-only with **no** Approve, Reject or Return for review buttons.<br>4: Both calls return **409**: "The user who recommended an application cannot make the final decision" and "The user who recommended an application cannot return it for review". Status stays **Pending Approval**. | | |
 | UAT-30 | US-10 | 1. Log in as `approver1@loandesk.demo` and open App A.<br>2. Click **Approve** with an empty reason.<br>3. Enter `Meets credit policy; recommended by officer.` and click **Approve**. | 2: "A reason is required"; the status does not change.<br>3: Status becomes **Approved**. The timeline shows approver1 and the reason. No further actions are available. | | |
 | UAT-31 | US-10 | 1. As `officer1@loandesk.demo`, open App B, click **Start review**, then **Recommend reject** with comment `Amount too high relative to revenue.`<br>2. Log in as `approver1@loandesk.demo`, open App B and click **Reject** with reason `Exposure exceeds 100% of annual revenue.` | Status becomes **Rejected**. The timeline shows the reason. No further actions are available. | | |
 
@@ -128,17 +143,17 @@ These tests let the client confirm that LoanDesk does what was agreed in the use
 | ID | Story | Steps | Expected result | Actual result | Pass/Fail |
 |----|-------|-------|-----------------|---------------|-----------|
 | UAT-32 | US-12 | 1. Log in as `officer1@loandesk.demo` and open App A from the Review queue (filter Status = Approved). | The timeline is shown **newest first**, and each entry shows person, role, MYT date and time, from-status, to-status and comment. **Expected entries for App A, listed here oldest to newest:** Created → Submitted → Under Review → Info Requested → Submitted → Under Review → Pending Approval → Under Review (returned) → Pending Approval → Approved. There is no edit or delete option on any entry. | | |
-| UAT-33 | US-12 | 1. Compare App A's timeline before and after the refused decision in UAT-29. | The refused attempt did **not** create a timeline entry. | | |
+| UAT-33 | US-12 | 1. Compare App A's timeline before and after the refused attempts in UAT-29. | The refused attempts did **not** create a timeline entry. | | |
 | UAT-40 | US-05 | 1. Log in as `aminah@kedaimaju.demo` and open App A (Approved).<br>2. Read the timeline.<br>3. Open App B (Rejected). | 2: The status changes are shown, and so is the comment "Please upload your 2025 audited accounts." The texts "Healthy cash flow…", "Please confirm the van quotation…", "Quotation verified." and "Meets credit policy…" are **not** shown.<br>3: The message "Your application was not approved. Please contact the bank for details." is shown. The internal texts "Amount too high…" and "Exposure exceeds…" are **not** shown. | | |
 
-> **Note:** US-12 #1 describes the "8 entries" path without a return for review. App A has 10 entries because UAT-28 returned it once. The seeded application "Kedai Maju – Delivery Van (Approved)" follows exactly the 8-entry path and can be used to check that case.
+> **Note:** US-12 #1 describes the "8 entries" path without a return for review. App A has 10 entries because UAT-28 returned it once. The seeded application "Delivery van for the Shah Alam branch" (Kedai Maju, Approved, section 2) follows exactly the 8-entry path and can be used to check that case.
 
 ### 3.8 Dashboard (US-13)
 
 | ID | Story | Steps | Expected result | Actual result | Pass/Fail |
 |----|-------|-------|-----------------|---------------|-----------|
 | UAT-34 | US-13 | 1. Log in as `officer1@loandesk.demo` and open the **Dashboard**.<br>2. Compare the counts with the review queue (filter by each status). | The count per status matches the queue. Drafts are not counted. | | |
-| UAT-35 | US-13 | 1. On the Dashboard, read **Average total time** and **Average bank processing time**. | Both averages are shown in days with one decimal, and bank processing time is less than or equal to total time. *(Exact expected values will be calculated from the final seed data and added here before the formal UAT run.)* | | |
+| UAT-35 | US-13 | 1. On the Dashboard, read **Average total time** and **Average bank processing time**. | Six applications are decided by now: the four seeded ones (section 2) plus App A and App B. **Average total time: 4.0 days. Average bank processing time: 3.0 days.** Both are shown with one decimal.<br>*How these are calculated:* seeded totals 5 + 4 + 6 + 9 = 24 days and bank times 2 + 4 + 6 + 6 = 18 days; App A and App B add only hours, so 24 ÷ 6 = 4.0 and 18 ÷ 6 = 3.0. If App A and App B together took more than about 7 hours from submission to decision, the figures can show 4.1 and 3.1; recalculate with the seeded values above. On the seeded data alone (before any UAT application is decided) the dashboard shows 6.0 and 4.5. | | |
 
 ### 3.9 Administration and access control (US-14, plus role checks from US-07, US-10, US-13)
 
@@ -182,7 +197,7 @@ These tests let the client confirm that LoanDesk does what was agreed in the use
 | US-08 | UAT-23, UAT-24 |
 | US-09 | UAT-26 |
 | US-10 | UAT-27, UAT-29 – UAT-31, UAT-39 |
-| US-11 | UAT-28 |
+| US-11 | UAT-28, UAT-29 |
 | US-12 | UAT-32, UAT-33 |
 | US-13 | UAT-34, UAT-35, UAT-38 |
 | US-14 | UAT-36 – UAT-38 |
