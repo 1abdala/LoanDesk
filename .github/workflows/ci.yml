@@ -75,6 +75,10 @@ jobs:
 
       - run: dotnet tool restore # dotnet-ef, version pinned in dotnet-tools.json
 
+      # dotnet ef reads the project's metadata before it builds, which needs restored
+      # packages; a fresh checkout has none (DEBUGGING.md, BUG-005).
+      - run: dotnet restore LoanDesk.slnx
+
       # The same script the deployment will run: each migration runs only if it is not yet in
       # __EFMigrationsHistory, so it is safe on an empty database and on an up-to-date one.
       - name: Generate the idempotent migration script
@@ -170,7 +174,8 @@ jobs:
     name: Deploy to Azure
     # Only a push to main, and only after every check above has passed.
     needs: [backend, migrations, frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Skipped (not failed) until the Azure repository variables exist.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # OIDC: GitHub issues a short-lived token that Azure trusts for this repository's main

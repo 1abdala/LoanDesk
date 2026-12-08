@@ -8,6 +8,7 @@ Real bugs found while building LoanDesk. Each entry records the symptom, how it 
 | BUG-002 | Deleting a document failed with 500 when the upload folder did not exist | Storage unit test | Fixed |
 | BUG-003 | Data migration for processing times failed on SQL Server (error 8124) | Applying the migration locally | Fixed |
 | BUG-004 | The idempotent migration script (used for deployment) failed on SQL Server | Rehearsing the CI migration check | Fixed |
+| BUG-005 | The CI migration job failed on a fresh checkout (NETSDK1004) | First CI runs on GitHub | Fixed |
 
 ---
 
@@ -155,3 +156,34 @@ The CI job "Migration script - runs on SQL Server" (`.github/workflows/ci.yml`) 
 
 **Lesson**
 The way a migration is applied is part of what has to be tested. "Works with `database update`" did not mean "works with the script that deployment will run". Rehearse the deployment path itself, with the same tool and options, before it is needed.
+
+---
+
+## BUG-005 – The CI migration job failed on a fresh checkout (NETSDK1004)
+
+**Found:** 2026-12-08, while preparing the deployment. The CI run history showed that the job "Migration script - runs on SQL Server" had failed on **both** runs since it was added (commits `6f7736a` and `dd43c87`). The backend and frontend jobs had passed, so the run had been taken for green at a glance.
+
+**Symptom**
+The step "Generate the idempotent migration script" stopped before any SQL Server work:
+
+```
+error NETSDK1004: Assets file '.../src/LoanDesk.Infrastructure/obj/project.assets.json' not found.
+Run a NuGet package restore to generate this file.
+```
+
+**Investigation**
+- The same command had worked locally many times, including in the BUG-004 rehearsal. The difference was the state of the folder. Locally, `obj/project.assets.json` already existed from earlier builds. A CI runner starts from a fresh checkout, where no project has ever been restored.
+- `dotnet ef` first asks MSBuild for the project's metadata (target framework, output paths) and only then builds. That metadata step needs restored packages, and it does not restore by itself. The backend job never hit this because it runs `dotnet restore` explicitly.
+- Reproduced locally in a fresh `git clone` of the repository: `dotnet tool restore` followed by `dotnet ef migrations script` failed with exactly the same NETSDK1004 error. After `dotnet restore LoanDesk.slnx` the same command succeeded, and the script was byte-identical to the one rehearsed for BUG-004.
+
+**Root cause**
+The workflow assumed what a developer machine provides (packages already restored). The local rehearsal did not catch it because it ran in a working copy, not in a clean one.
+
+**Fix**
+The migration job now runs `dotnet restore LoanDesk.slnx` before `dotnet ef` (with a comment that points here). The new deploy job is skipped, not failed, until its Azure repository variables exist, so an unconfigured fork or a run before setup stays green for the right reason.
+
+**Regression check**
+The migration job itself: it runs on every push and pull request from a fresh checkout, so it fails again if the restore step is removed. The clean-clone reproduction above shows that this failure is real, not hypothetical.
+
+**Lesson**
+"Green" means every job, not the ones looked at. Rehearsals must start from the state that CI starts from, a fresh clone, not from a working copy that has history.
