@@ -1,0 +1,12 @@
+{
+  "name": "loandesk-uat",
+  "private": true,
+  "description": "Automated run of docs/uat-test-cases.md against a LoanDesk site in a real browser.",
+  "type": "module",
+  "scripts": {
+    "uat": "node run-uat.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
