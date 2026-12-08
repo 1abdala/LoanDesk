@@ -1,0 +1,69 @@
+:root {
+  --navy: #0b3d66;
+  --navy-dark: #072a47;
+  --accent: #c8a24a;
+  --text: #1f2933;
+  --muted: #5f6b7a;
+  --border: #d5dbe3;
+  --surface: #ffffff;
+  --background: #f3f5f8;
+  --error: #b42318;
+  --error-bg: #fdecea;
+  --success: #1e6b3a;
+  --success-bg: #e7f5ec;
+  --info-bg: #e8f1fa;
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: var(--background);
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.6rem; margin: 0 0 1rem; color: var(--navy-dark); }
+a { color: var(--navy); }
+.muted { color: var(--muted); }
+
+/* Header and menu */
+.app-header {
+  display: flex; align-items: center; gap: 2rem;
+  padding: 0.75rem 2rem; background: var(--navy); color: #fff;
+}
+.brand { font-weight: 700; font-size: 1.25rem; letter-spacing: 0.02em; border-left: 4px solid var(--accent); padding-left: 0.6rem; }
+.app-header nav { display: flex; gap: 0.25rem; flex: 1; }
+.app-header nav a { color: #dce6f0; text-decoration: none; padding: 0.4rem 0.8rem; border-radius: 4px; }
+.app-header nav a:hover { background: var(--navy-dark); }
+.app-header nav a.active { background: var(--navy-dark); color: #fff; font-weight: 600; }
+.user { display: flex; align-items: center; gap: 1rem; font-size: 0.9rem; }
+.user span { display: flex; flex-direction: column; text-align: right; }
+.user small { color: #b8c7d6; }
+.app-main { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem; }
+
+/* Cards and forms */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem 2rem; }
+.card.narrow { max-width: 440px; margin: 3rem auto; }
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+.field input, .field select, .field textarea {
+  width: 100%; padding: 0.55rem 0.7rem; font: inherit;
+  border: 1px solid var(--border); border-radius: 4px; background: #fff;
+}
+.field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--navy); outline-offset: 1px; }
+.field input[aria-invalid='true'] { border-color: var(--error); }
+.hint { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.field-errors { margin: 0.25rem 0 0; padding: 0; list-style: none; color: var(--error); font-size: 0.9rem; }
+
+button {
+  font: inherit; font-weight: 600; cursor: pointer;
+  padding: 0.55rem 1.2rem; border-radius: 4px; border: 1px solid var(--navy);
+  background: var(--navy); color: #fff;
+}
+button:hover:not(:disabled) { background: var(--navy-dark); }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+button.secondary { background: transparent; color: inherit; border-color: currentColor; }
+.app-header button.secondary { color: #fff; }
+
+/* Messages */
+.notice { padding: 0.75rem 1rem; border-radius: 4px; background: var(--info-bg); margin: 0 0 1rem; }
+.notice.error { background: var(--error-bg); color: var(--error); }
+.notice.success { background: var(--success-bg); color: var(--success); }
