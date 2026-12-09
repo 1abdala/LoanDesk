@@ -11,6 +11,7 @@ Real bugs found while building LoanDesk. Each entry records the symptom, how it 
 | BUG-005 | The CI migration job failed on a fresh checkout (NETSDK1004) | First CI runs on GitHub | Fixed |
 | BUG-006 | A missing file under the site returned 401 instead of 404 | Local Production rehearsal | Fixed |
 | BUG-007 | A frontend login test failed at random in CI | Re-running CI for the first deployment | Fixed |
+| BUG-008 | The first deployment could not sign in to Azure (AADSTS700213) | First run of the deploy job | Fixed |
 
 ---
 
@@ -242,7 +243,34 @@ A test double that answered every call the same way. The application code was co
 The test now uses `fakeApi` with one route per call: `POST /api/auth/login` and `GET /api/applications/review-queue` (an empty page). Any other call would fail the test with "Unexpected API call", so an unplanned request can no longer slip through silently.
 
 **Regression check**
-Five consecutive runs of `App.test.tsx` and the full frontend suite (82 tests) pass locally, and the CI run that followed passed.
+Five consecutive runs of `App.test.tsx` and the full frontend suite (82 tests) pass locally, and the frontend job passed in the CI run for the fix (run `48212686260`).
 
 **Lesson**
 A catch-all mock hides the requests a screen really makes. Fake each expected call explicitly, so the test fails loudly, and deterministically, when the screen asks for something else. A test that passed once is not proof that it is stable: an unexpected red on a re-run is a bug to explain, not a reason to press "re-run" again.
+
+---
+
+## BUG-008 – The first deployment could not sign in to Azure (AADSTS700213)
+
+**Found:** 2026-12-09, in the first run of the deploy job (CI run `48212686260`, after the build, test and migration jobs had passed).
+
+**Symptom**
+The step "Sign in to Azure (OIDC, user-assigned managed identity)" failed:
+`AADSTS700213: No matching federated identity record found for presented assertion subject 'repo:1abdala@184470954/LoanDesk@1488008283:ref:refs/heads/main'`. Nothing was deployed.
+
+**Investigation**
+- The federated credential on the managed identity `id-loandesk-github` had been created with the documented subject `repo:1abdala/LoanDesk:ref:refs/heads/main`.
+- The log of `azure/login` prints the token GitHub actually sent. Its subject contains the owner's and the repository's **numeric IDs** next to the names.
+- `gh api repos/1abdala/LoanDesk/actions/oidc/customization/sub` returned `"use_immutable_subject": true`: GitHub now builds the subject claim from immutable IDs by default for this repository.
+
+**Root cause**
+The subject in Azure was written in the older, name-only format. Workload identity federation compares the subject as an exact string, so one character's difference is "no matching record".
+
+**Fix**
+The federated credential's subject was changed to the immutable form (`az identity federated-credential update ... --subject "repo:1abdala@184470954/LoanDesk@1488008283:ref:refs/heads/main"`), and the setup script now creates it with that subject. The alternative, switching the repository back to name-only subjects, was rejected: with IDs, a renamed repository, or a deleted one re-created under the same name, cannot obtain a token for this identity.
+
+**Verification**
+The re-run of the failed job signed in, migrated the database, deployed and passed its smoke test.
+
+**Lesson**
+For OIDC, read the subject from the token the platform actually sends (the login step prints it) instead of assuming the documented format. Platform defaults change.
