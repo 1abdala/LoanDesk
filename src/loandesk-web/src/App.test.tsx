@@ -76,10 +76,17 @@ describe('login', () => {
   })
 
   it('opens the start page for the user\'s role after a successful login', async () => {
-    mockFetch(() => jsonResponse(200, {
-      accessToken: 'token', expiresAtUtc: new Date(Date.now() + 3_600_000).toISOString(),
-      userId: 'u1', email: 'officer1@loandesk.demo', roles: ['LoanOfficer'],
-    }))
+    // Each call gets its own answer: the review queue loads right after the login, and a
+    // login body returned for it made the queue page crash whenever that load won the race.
+    fakeApi({
+      'POST /api/auth/login': () => jsonResponse(200, {
+        accessToken: 'token', expiresAtUtc: new Date(Date.now() + 3_600_000).toISOString(),
+        userId: 'u1', email: 'officer1@loandesk.demo', roles: ['LoanOfficer'],
+      }),
+      'GET /api/applications/review-queue': () => jsonResponse(200, {
+        items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0,
+      }),
+    })
     renderApp('/login')
 
     await userEvent.type(screen.getByLabelText('Email'), 'officer1@loandesk.demo')

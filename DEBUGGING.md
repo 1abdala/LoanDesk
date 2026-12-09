@@ -10,6 +10,7 @@ Real bugs found while building LoanDesk. Each entry records the symptom, how it 
 | BUG-004 | The idempotent migration script (used for deployment) failed on SQL Server | Rehearsing the CI migration check | Fixed |
 | BUG-005 | The CI migration job failed on a fresh checkout (NETSDK1004) | First CI runs on GitHub | Fixed |
 | BUG-006 | A missing file under the site returned 401 instead of 404 | Local Production rehearsal | Fixed |
+| BUG-007 | A frontend login test failed at random in CI | Re-running CI for the first deployment | Fixed |
 
 ---
 
@@ -219,3 +220,29 @@ Requests for non-existent files reached the authorization policy because no endp
 
 **Lesson**
 "Authenticated by default" is the right default, but every path that should not exist needs an explicit, honest answer. Middleware order is part of the behaviour: make it explicit and test it with real files.
+
+---
+
+## BUG-007 – A frontend login test failed at random in CI
+
+**Found:** 2026-12-09, when the last green run on `main` (commit `9899cb2`) was re-run to start the first deployment. The same commit had passed before; on the re-run the frontend job failed, so the deploy job was skipped.
+
+**Symptom**
+`App.test.tsx > login > opens the start page for the user's role after a successful login` failed: the "Review queue" heading was never found. Vitest also reported an uncaught `TypeError: Cannot read properties of undefined (reading 'length')` in `QueueTable.tsx` (`result.items.length`).
+
+**Investigation**
+- The test mocked `fetch` with one answer for **every** request: the login response.
+- After a successful login the app opens the review queue, which immediately loads `GET /api/applications/review-queue`. That request also got the login body, which has no `items`, so `QueueTable` crashed.
+- Whether the assertion ran before or after that second response arrived depended on timing. That is why it passed locally and on earlier CI runs, and failed on a slower run. It could not be reproduced locally (five runs in a row passed both before and after the fix); the diagnosis comes from the CI stack trace, which points exactly at the second request.
+
+**Root cause**
+A test double that answered every call the same way. The application code was correct: the real API always returns a paged result for the queue.
+
+**Fix**
+The test now uses `fakeApi` with one route per call: `POST /api/auth/login` and `GET /api/applications/review-queue` (an empty page). Any other call would fail the test with "Unexpected API call", so an unplanned request can no longer slip through silently.
+
+**Regression check**
+Five consecutive runs of `App.test.tsx` and the full frontend suite (82 tests) pass locally, and the CI run that followed passed.
+
+**Lesson**
+A catch-all mock hides the requests a screen really makes. Fake each expected call explicitly, so the test fails loudly, and deterministically, when the screen asks for something else. A test that passed once is not proof that it is stable: an unexpected red on a re-run is a bug to explain, not a reason to press "re-run" again.
