@@ -3,8 +3,8 @@
 | Item          | Value                                  |
 |---------------|----------------------------------------|
 | Document      | Requirements Specification             |
-| Version       | 1.7 (KL-06: database login of the Azure demo) |
-| Date          | 2026-12-08                             |
+| Version       | 1.8 (KL-06: firewall as deployed) |
+| Date          | 2026-12-09                             |
 | Status        | Approved by client (2026-12-07)        |
 | Related docs  | process-flow.md, user-stories.md, uat-test-cases.md |
 
@@ -200,7 +200,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould, **W**on't (this release).
 | KL-03 | **Lockout can be abused to block a real user** by entering wrong passwords on purpose. | The affected user cannot log in for 15 minutes. | The lockout is time-limited. Future: rate limiting per IP address, CAPTCHA after repeated failures, and alerts on unusual failure rates. |
 | KL-04 | **Uploaded files are not scanned for malware.** The checks confirm size, extension and that the content starts like a PDF (`%PDF-`), but not that the file is safe to open. | A malicious PDF could reach a Loan Officer's computer when downloaded. | Downloads are always sent as attachments with `nosniff`, never shown inline. Future: Microsoft Defender for Storage malware scanning, or a scanning service, before a file is made visible to staff. |
 | KL-05 | **Documents are stored on the server's local disk** (`App_Data/uploads`; on Azure App Service the persistent `/home` share). | Works for a single instance. Scaling out to several instances or regions needs shared storage. Backups depend on App Service backups. | All file access goes through `IDocumentStorage`, so moving to Azure Blob Storage needs only a new Infrastructure class and configuration. The application code stays the same. |
-| KL-06 | **The application connects to the database as the SQL server's admin login.** The Azure demo uses one SQL login for everything, including the deployment's migrations. | If the web app were compromised, the attacker would have full control of the database (schema changes, other databases on the server), not only the data the application needs. | The password is random, stored only in the App Service connection string, and never in the repository or GitHub; the firewall admits only Azure and, during a deployment, that runner's IP. **Production fix:** a contained database user with least privilege (`db_datareader`, `db_datawriter`, `EXECUTE` only) for the application, the admin login kept for migrations only, or better, Microsoft Entra authentication with the web app's managed identity, so no password exists at all. |
+| KL-06 | **The application connects to the database as the SQL server's admin login.** The Azure demo uses one SQL login for everything, including the deployment's migrations. | If the web app were compromised, the attacker would have full control of the database (schema changes, other databases on the server), not only the data the application needs. | The password is random, stored only in the App Service connection string, and never in the repository or GitHub; the firewall admits only the web app's possible outbound IP addresses (one single-IP rule each) and, during a deployment, that one runner's IP. On the free App Service tier those outbound addresses are shared with other Azure customers, so the firewall narrows access but the password remains the real barrier. **Production fix:** a contained database user with least privilege (`db_datareader`, `db_datawriter`, `EXECUTE` only) for the application, the admin login kept for migrations only, or better, Microsoft Entra authentication with the web app's managed identity, so no password exists at all. |
 
 ### 7.2 Future enhancements
 
