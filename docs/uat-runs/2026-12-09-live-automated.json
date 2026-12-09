@@ -1,0 +1,253 @@
+{
+  "site": "https://loandesk-demo-q7r3.azurewebsites.net",
+  "browser": "msedge",
+  "ranAtUtc": "2026-12-09T02:35:12.320Z",
+  "todayMyt": "2026-12-09",
+  "total": 40,
+  "passed": 40,
+  "failed": 0,
+  "appA": "01a258a7-04dd-74c5-b8e3-db101abf4469",
+  "appB": "01a258a7-2212-74df-baee-67d4bace12ac",
+  "results": [
+    {
+      "id": "UAT-01",
+      "result": "Pass",
+      "actual": "Registered and logged in; \"My applications\" is empty (\"You have no applications yet\").",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-02",
+      "result": "Pass",
+      "actual": "Shown: \"This email is already registered.\" Stayed on the registration page.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-03",
+      "result": "Pass",
+      "actual": "Password rules shown: Passwords must be at least 8 characters. / Passwords must have at least one non alphanumeric character. / Passwords must have at least one digit ('0'-'9'). / Passwords must have at least one uppercase ('A'-'Z').. Logging in with it afterwards fails (no account).",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-04",
+      "result": "Pass",
+      "actual": "Wrong password: \"Invalid email or password.\" Five wrong attempts each showed the same message; the correct password was then refused with the same message (locked). Step 4 (after 15 minutes) not run.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-05",
+      "result": "Pass",
+      "actual": "Saved as Draft; history has one entry \"Application created\". App A = 01a258a7-04dd-74c5-b8e3-db101abf4469.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-06",
+      "result": "Pass",
+      "actual": "After logging out and in again: amount 180,000.00, status Draft.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-07",
+      "result": "Pass",
+      "actual": "Error next to the amount: \"Requested amount must be greater than zero.\". Reloaded: amount still 180,000.00.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-08",
+      "result": "Pass",
+      "actual": "Both listed with name, size and upload date: financial-statement.pdf, 1.0 MB, 9 Dec 2026, 10:34 MYT | exactly-5mb.pdf, 5.0 MB, 9 Dec 2026, 10:34 MYT",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-09",
+      "result": "Pass",
+      "actual": "too-large.pdf: \"Maximum file size is 5 MB\"; letter.docx: \"Only PDF files are allowed\"; not-really-a-pdf.pdf: \"Only PDF files are allowed\". The list still has 2 documents.",
+      "seconds": 1
+    },
+    {
+      "id": "UAT-10",
+      "result": "Pass",
+      "actual": "6th upload: \"Maximum 5 documents per application\". After deleting 3: financial-statement.pdf, ssm-certificate.pdf.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-11",
+      "result": "Pass",
+      "actual": "Refused: \"At least one supporting document is required.\". Status Draft. App B = 01a258a7-2212-74df-baee-67d4bace12ac.",
+      "seconds": 1
+    },
+    {
+      "id": "UAT-12",
+      "result": "Pass",
+      "actual": "19999.99: refused, 1000000.01: refused with \"Requested amount must be between RM 20,000 and RM 1,000,000\". Status Draft.",
+      "seconds": 1
+    },
+    {
+      "id": "UAT-13",
+      "result": "Pass",
+      "actual": "Tenure 5 and 61 refused: \"Tenure must be between 6 and 60 months.\". No amount error, so RM 20,000 is accepted.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-14",
+      "result": "Pass",
+      "actual": "Refused: \"Company must have been trading for at least 2 years.\". No tenure error, so 60 months is accepted.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-15",
+      "result": "Pass",
+      "actual": "All three shown together: Requested amount must be between RM 20,000 and RM 1,000,000. / Tenure must be between 6 and 60 months. / Company must have been trading for at least 2 years.. Status Draft.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-16",
+      "result": "Pass",
+      "actual": "RM 1,000,000, 6 months and exactly 2 years: submitted, status Submitted.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-17",
+      "result": "Pass",
+      "actual": "Status Submitted; history shows \"Application submitted\"; no Save draft or upload controls remain.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-18",
+      "result": "Pass",
+      "actual": "7 applications, all Kedai Maju Sdn Bhd (App A, App B and the 5 seeded), each with company, amount, status and last updated.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-19",
+      "result": "Pass",
+      "actual": "raj sees \"Application not found\"; none of Aminah's details appear.",
+      "seconds": 1
+    },
+    {
+      "id": "UAT-20",
+      "result": "Pass",
+      "actual": "11 applications listed (statuses: Approved, Rejected, Pending Approval, Info Requested, Under Review, Submitted), ordered by first submission, oldest first; no Draft.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-21",
+      "result": "Pass",
+      "actual": "1 row(s): Kedai Maju Sdn Bhd RM 180,000.00. App A included, App B (RM 1,000,000) not.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-22",
+      "result": "Pass",
+      "actual": "Status Under Review; audit trail: \"Review started\" by officer1. financial-statement.pdf downloaded (1,048,576 bytes, identical size).",
+      "seconds": 1
+    },
+    {
+      "id": "UAT-23",
+      "result": "Pass",
+      "actual": "Empty: \"A comment is required.\", status unchanged. With the comment: Info Requested; the comment is in the audit trail.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-24",
+      "result": "Pass",
+      "actual": "App B (Submitted) offers only: Start review. Request information is not available.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-25",
+      "result": "Pass",
+      "actual": "The bank's message \"Please upload your 2025 audited accounts.\" is shown at the top. After upload and Resubmit: Submitted; history shows \"Application resubmitted\".",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-26",
+      "result": "Pass",
+      "actual": "Without a choice: \"Choose Approve or Reject.\", status unchanged. Then Pending Approval; audit trail: \"Recommended: approve\" with the comment.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-27",
+      "result": "Pass",
+      "actual": "Menu: Approval queue, Dashboard. 3 Pending Approval applications, each with a recommendation. App A: details, documents and full audit trail read-only; actions only Approve, Reject, Return for review.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-28",
+      "result": "Pass",
+      "actual": "Empty: \"A comment is required.\", status unchanged. With the comment: Under Review, and App A left the approval queue.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-29",
+      "result": "Pass",
+      "actual": "Recommended: Pending Approval. In the approval queue App A shows no Approve/Reject/Return buttons. Direct API calls (Swagger is off in Production): approve 409 \"The user who recommended an application cannot make the final decision.\", return 409 \"The user who recommended an application cannot return it for review.\". Status still Pending Approval.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-30",
+      "result": "Pass",
+      "actual": "Empty: \"A reason is required.\", unchanged. Then Approved with no actions; App A left the approval queue; approver1 can still open it read-only, and the audit trail shows approver1 with the reason.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-31",
+      "result": "Pass",
+      "actual": "Rejected with no further actions; App B left the approval queue; approver1 still sees it read-only with the entry \"Rejected\" by approver1 and the reason.",
+      "seconds": 3
+    },
+    {
+      "id": "UAT-32",
+      "result": "Pass",
+      "actual": "10 entries, newest first; oldest to newest: Application created → Submitted by applicant → Review started → Information requested → Resubmitted by applicant → Review started → Recommended: approve → Returned for review → Recommended: approve → Approved. Each shows person, role, MYT time and statuses; no edit or delete controls.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-33",
+      "result": "Pass",
+      "actual": "Audit trail had 9 entries before the refused attempts in UAT-29 and 9 after: no entry was created.",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-34",
+      "result": "Pass",
+      "actual": "Counts match the queue for every status: Submitted 1, Under Review 1, Info Requested 1, Pending Approval 2, Approved 3, Rejected 3. No Draft count.",
+      "seconds": 3
+    },
+    {
+      "id": "UAT-35",
+      "result": "Pass",
+      "actual": "6 decided. Average total time 4.0 days, average bank processing time 3.0 days (one decimal).",
+      "seconds": 0
+    },
+    {
+      "id": "UAT-36",
+      "result": "Pass",
+      "actual": "officer2 created as Loan Officer, logged in; menu: Review queue, Dashboard (no Approval queue, no Users).",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-37",
+      "result": "Pass",
+      "actual": "Approver role removed; officerapprover's menu is now: Review queue, Dashboard.",
+      "seconds": 2
+    },
+    {
+      "id": "UAT-38",
+      "result": "Pass",
+      "actual": "Review queue, Dashboard and Users addresses each show \"Access denied\" with no data.",
+      "seconds": 1
+    },
+    {
+      "id": "UAT-39",
+      "result": "Pass",
+      "actual": "officer1 typing the Approval queue address: \"Access denied\".",
+      "seconds": 1
+    },
+    {
+      "id": "UAT-40",
+      "result": "Pass",
+      "actual": "App A: status changes and \"Please upload your 2025 audited accounts.\" shown; none of the four internal texts. App B: \"Your application was not approved. Please contact the bank for details.\"; no internal text.",
+      "seconds": 2
+    }
+  ]
+}
